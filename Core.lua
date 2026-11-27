@@ -1,0 +1,230 @@
+local ADDON, G = ...
+_G.ForeverGuide = G
+G.version="0.3.8"
+local watcher=CreateFrame("Frame")
+local elapsed,readElapsed=0,0
+local setup,subscribed=false,false
+local overrides={arrow=false,compass=false,restedxp=true,restedxpHideArrow=true,journey=true,guideStops=true,arrowDirect=false}
+local conflicts={"EUI-RestedXP","BeautifulRestedXP","BeautifulRestedXP_Skin","EUI_RestedXP_Skin"}
+local arrowAlpha
+
+function G.Print(text) print("|cff0dd29fForever Guide:|r "..text) end
+local function Loaded(name)
+    local fn=C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+    return fn and fn(name)
+end
+function G.Conflict()
+    for _,name in ipairs(conflicts) do if Loaded(name) then return name end end
+end
+
+function G.ConfigureSPF()
+    local db=_G.ShortestPathForeverDB
+    if type(db)~="table" then return false end
+    G.char.spfBackup=G.char.spfBackup or {}
+    for key,value in pairs(overrides) do
+        if not G.char.spfBackup[key] then G.char.spfBackup[key]={present=db[key]~=nil,value=db[key]} end
+        db[key]=value
+    end
+    return true
+end
+
+function G.RestoreSPF()
+    local db=_G.ShortestPathForeverDB
+    if type(db)=="table" then
+        for key,saved in pairs(G.char.spfBackup or {}) do
+            -- Preserve settings the user changed independently while we were active.
+            if db[key]==overrides[key] then
+                if saved.present then db[key]=saved.value else db[key]=nil end
+            end
+        end
+    end
+    G.char.spfBackup=nil
+end
+
+local function HideRXPArrow(hide)
+    local rxp=G.GetRXP()
+    local frame=rxp and rxp.arrowFrame
+    if not frame then return end
+    if hide then
+        if not arrowAlpha then arrowAlpha={frame=frame,value=frame:GetAlpha()} end
+        frame:SetAlpha(0)
+    elseif arrowAlpha then
+        arrowAlpha.frame:SetAlpha(arrowAlpha.value)
+        arrowAlpha=nil
+    end
+end
+
+function G.Read()
+    if not G.api then return end
+    local journey,reason=G.api.Journey()
+    local guidance,why=G.api.Guidance()
+    G.snapshot=G.Model.Snapshot(journey,guidance,reason or why)
+    G.snapshot.step, G.snapshot.target, G.snapshot.wholeStep = G.RoutedStep(journey)
+    local route = G.snapshot
+    if route.state == "arrived" and route.owner == "RestedXP" and route.target then
+        -- SPF also reports "paused" when a journey has no active guidance.
+        -- Use a direct bearing to the same goal if we are still outside it.
+        local goal = G.Model.World(journey.goal)
+        local x,y,_,map = UnitPosition("player")
+        local radius = route.target.radius
+        if not G.Model.Finite(radius) or radius < 10 then radius = 10 end
+        if goal and map == goal.map and G.Model.Finite(x) and G.Model.Finite(y)
+            and (x-goal.x)^2 + (y-goal.y)^2 > radius^2 then
+            route.state, route.point, route.suffix = "direct", goal, 0
+        end
+    end
+    HideRXPArrow(true)
+    G.Render(G.snapshot)
+    G.RefreshGuideView()
+end
+
+function G.Start()
+    if setup or not G.db or not G.db.enabled then return end
+    local conflict=G.Conflict()
+    if conflict then
+        if not G.warned then G.Print("Disable "..conflict.." and reload to use the replacement. No settings were changed.");G.warned=true end
+        return
+    end
+    local api=_G.ShortestPathForever and _G.ShortestPathForever.API
+    if type(api)~="table" or type(api.Journey)~="function" or type(api.Guidance)~="function" then return end
+    G.api=api
+    if not G.PrepareRXP() then return end
+    if not G.ConfigureSPF() then return end
+    if not G.views.navigation then G.CreateViews() end
+    if G.db.theme then
+        if not G.ApplyTheme() then return end
+    else
+        G.RestoreTheme()
+    end
+    setup=true
+    if not subscribed and type(api.Subscribe)=="function" then
+        api.Subscribe(function() if setup then G.Read() end end)
+        subscribed=true
+    end
+    local journey,reason=api.Journey()
+    if not journey and reason~="loading" and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
+    G.Read()
+end
+
+local function Stop()
+    setup=false
+    G.moving=false
+    HideRXPArrow(false)
+    G.RestoreTheme()
+    G.RestoreRXP()
+    G.RestoreSPF()
+    for _,frame in pairs(G.views) do frame:Hide() end
+    G.UpdateBroker()
+end
+
+local options, themeCheckbox, themeChoices
+local function RefreshThemeOptions()
+    themeCheckbox:SetChecked(G.db.theme)
+    for mode, choice in pairs(themeChoices) do
+        choice:SetChecked((G.db.themeStyle or "guide")==mode)
+    end
+end
+
+local function Options()
+    if not options then
+        options=CreateFrame("Frame","ForeverGuideOptions",UIParent,"BasicFrameTemplateWithInset")
+        options:SetSize(350,378);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
+        options.TitleText:SetText("Forever Guide")
+        local function Button(label,y,fn)
+            local b=CreateFrame("Button",nil,options,"UIPanelButtonTemplate")
+            b:SetSize(300,26);b:SetPoint("TOP",0,y);b:SetText(label);b:SetScript("OnClick",fn)
+        end
+        Button("Move displays",-40,function() G.Command("move"); options:Hide() end)
+        Button("Resume RestedXP navigation",-76,function() G.Command("resume") end)
+        Button("Toggle yards / metres",-112,function() G.db.metres=not G.db.metres;G.Read() end)
+        themeCheckbox=CreateFrame("CheckButton","ForeverGuideThemeCheckbox",options,"UICheckButtonTemplate")
+        themeCheckbox:SetPoint("TOPLEFT",25,-148)
+        local label=themeCheckbox:CreateFontString(nil,"ARTWORK","GameFontNormal")
+        label:SetPoint("LEFT",themeCheckbox,"RIGHT",2,0)
+        label:SetText("Theme")
+        themeCheckbox:SetScript("OnClick",function(self)
+            G.db.theme=not not self:GetChecked()
+            if G.db.theme then G.ApplyTheme() else G.RestoreTheme() end
+            RefreshThemeOptions()
+        end)
+        themeChoices={}
+        local function ThemeChoice(mode, name, text, x)
+            local choice=CreateFrame("CheckButton",name,options,"UIRadioButtonTemplate")
+            choice:SetPoint("TOPLEFT",x,-182)
+            local caption=choice:CreateFontString(nil,"ARTWORK","GameFontNormal")
+            caption:SetPoint("LEFT",choice,"RIGHT",4,0)
+            caption:SetText(text)
+            choice:SetScript("OnClick",function()
+                G.db.themeStyle=mode
+                G.db.theme=true
+                G.ApplyTheme()
+                RefreshThemeOptions()
+            end)
+            themeChoices[mode]=choice
+        end
+        ThemeChoice("guide","ForeverGuideClassicThemeChoice","Forever Guide",42)
+        ThemeChoice("native","ForeverGuideNativeThemeChoice","WoW Forever Native",161)
+        Button("Reset display positions",-220,function() G.ResetPositions() end)
+        Button("Print navigation status",-256,function() G.Command("status") end)
+        Button("Toggle compact guide instructions",-292,function() G.Command("compact") end)
+        Button("Show RXP window",-328,function() G.Command("guide") end)
+    end
+    RefreshThemeOptions()
+    options:Show()
+end
+
+function G.Command(message)
+    local cmd=(message or ""):lower():match("^%s*(%S*)")
+    if cmd=="off" then G.db.enabled=false;Stop();G.Print("Disabled; previous settings restored. Reload to refresh SPF's native display.");return end
+    if cmd=="on" then G.db.enabled=true;G.Start();return end
+    if cmd=="status" then
+        local s=G.snapshot or {}
+        G.Print("v"..G.version.." · "..(setup and "active" or "inactive").." · "..(G.Conflict() or "no competing display").." · "..(s.owner or "no owner").." · "..(s.title or s.state or "no journey").." · guide lines "..(G.guideLineCount or 0))
+        return
+    end
+    if not setup then G.Print("Not active. Disable competing RXP skins, enable Forever Guide, then reload.");return end
+    if cmd=="move" or cmd=="prompt" then G.Move()
+    elseif cmd=="guide" then
+        if not G.ShowNativeGuide() then G.Print("The RestedXP window is not available yet.") end
+    elseif cmd=="compact" then
+        G.db.compactGuide=not G.db.compactGuide
+        G.RefreshGuideView()
+    elseif cmd=="reset" then G.ResetPositions()
+    elseif cmd=="resume" then
+        if G.api.ResumeRestedXP and G.api.ResumeRestedXP() then G.Print("Following RestedXP.") else G.Print("RestedXP has no navigation target ready.") end
+    else Options() end
+end
+SLASH_FOREVERGUIDE1="/fguide"
+SlashCmdList.FOREVERGUIDE=G.Command
+-- Compatibility for the mover we previously patched into SPF. Our named
+-- prompt keeps its own anchor; no SPF source modification is needed.
+SLASH_FOREVERGUIDEPROMPT1="/fghearthmove"
+SlashCmdList.FOREVERGUIDEPROMPT=function() G.Command("move") end
+
+watcher:SetScript("OnEvent",function(_,event,name)
+    if event=="ADDON_LOADED" and name==ADDON then
+        ForeverGuideDB=type(ForeverGuideDB)=="table" and ForeverGuideDB or {}
+        ForeverGuideCharDB=type(ForeverGuideCharDB)=="table" and ForeverGuideCharDB or {}
+        G.db,G.char=ForeverGuideDB,ForeverGuideCharDB
+        if G.db.enabled==nil then G.db.enabled=true end
+        if G.db.theme==nil then G.db.theme=true end
+        if G.db.compactGuide==nil then G.db.compactGuide=true end
+        G.RegisterBroker()
+        -- Configure before SPF's deferred initialization builds any frames.
+        if G.db.enabled and not G.Conflict() then G.ConfigureSPF() end
+    elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
+        G.Start()
+        if setup then G.Read() end
+        if event=="PLAYER_REGEN_ENABLED" then G.RefreshNativeWindowLayout() end
+    end
+end)
+for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do watcher:RegisterEvent(event) end
+watcher:SetScript("OnUpdate",function(_,dt)
+    elapsed,readElapsed=elapsed+dt,readElapsed+dt
+    if not setup then
+        if readElapsed>=1 then readElapsed=0;G.Start() end
+        return
+    end
+    if readElapsed>=.25 then readElapsed=0;G.Read() end
+    if elapsed>=.05 then elapsed=0;G.Render(G.snapshot) end
+end)

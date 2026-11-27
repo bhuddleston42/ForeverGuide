@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Forever Guide
+## Notes: Independent EUI-styled navigation for Shortest Path Forever and RestedXP.
+## Author: Baraius
+## Version: 0.3.8
+## Dependencies: RXPGuides, ShortestPathForever
+## OptionalDeps: EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
+## SavedVariables: ForeverGuideDB
+## SavedVariablesPerCharacter: ForeverGuideCharDB
+
+Libs\LibStub.lua
+Libs\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1.lua
+Model.lua
+View.lua
+Theme.lua
+Guide.lua
+Broker.lua
+Core.lua
