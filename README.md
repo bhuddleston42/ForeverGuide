@@ -1,4 +1,4 @@
-# Forever Guide
+# Guide Steward
 
 Independent navigation combining RestedXP and Shortest Path Forever.
 
