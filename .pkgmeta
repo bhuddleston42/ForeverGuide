@@ -11,5 +11,5 @@ ignore:
   - tools
   - assets
 required-dependencies:
-  - 486246-restedxp-guide
-  - 1708599-shortest-path-forever
+  - restedxp-guide
+  - shortest-path-forever
