@@ -1,8 +1,9 @@
 ## Interface: 16001
-## Title: Forever Guide
+## Title: Guide Steward
 ## Notes: Independent EUI-styled navigation for Shortest Path Forever and RestedXP.
 ## Author: Baraius
 ## Version: 0.3.8
+## X-Curse-Project-ID: 1836171
 ## Dependencies: RXPGuides, ShortestPathForever
 ## OptionalDeps: EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
 ## SavedVariables: ForeverGuideDB
