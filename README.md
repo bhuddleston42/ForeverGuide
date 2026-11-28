@@ -1,28 +1,18 @@
 # Guide Steward
 
-Independent navigation combining RestedXP and Shortest Path Forever.
+A standalone guide and travel panel for WoW Forever, combining RestedXP quest steps with Shortest Path Forever navigation. Includes optional Ellesmere styling.
 
-For **World of Warcraft: Forever** (interface 16001).
+- Connects active guide information with Shortest Path Forever travel.
+- Keeps navigation state per character.
+- Includes broker access: left-click opens RestedXP and right-click opens the guide settings.
 
-- Guide and travel information outside the Daylight interface.
-- RestedXP and SPF integration with optional Ellesmere styling.
-- Saved per-character navigation state and broker access.
+## Setup
 
-## Requirements
+Requires [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). EllesmereUI, EUI-RestedXP and BeautifulRestedXP_Skin integrations are optional. Use a LibDataBroker display such as Bazooka for the broker controls.
 
-RXPGuides, ShortestPathForever
+Enable the addon and select your normal RestedXP guide. No guide content is included.
 
-Optional integrations: EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin.
-
-A LibDataBroker display such as Bazooka is needed to show broker controls.
-
-## Controls
-
-Use the Forever Guide broker and addon controls.
-
-## Installation
-
-Install through CurseForge or extract the ZIP into your Forever Interface/AddOns folder. Keep the packaged folder name `ForeverGuide` unchanged; this also preserves existing saved settings. Enable the listed dependencies.
+[Source code](https://github.com/bhuddleston42/ForeverGuide) · [Report an issue](https://github.com/bhuddleston42/ForeverGuide/issues)
 
 ## Publishing
 
