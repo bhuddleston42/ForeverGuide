@@ -1,3 +1,5 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip) then return end
 local addonName,G=...
 local views={}
 G.views=views
@@ -5,10 +7,22 @@ local NAV_TOP = -35
 local GUIDE_GAP = 7
 local GUIDE_LINE_LIMIT = 2
 function G.Accent()
+    if G.palette and G.palette.accent then
+        local a=G.palette.accent
+        return a[1],a[2],a[3]
+    end
+    if G.host=="EllesmereUI" and G.db and G.db.themeStyle=="native" then return 1,.82,.25 end
     local c=EllesmereUI and EllesmereUI.ELLESMERE_GREEN
     return c and c.r or .05,c and c.g or .82,c and c.b or .62
 end
 function G.Font()
+    if G.daylight and DaylightUI and type(DaylightUI.FONT)=="string" then return DaylightUI.FONT end
+    if G.host=="ForeverForge" then
+        local media=ForeverForge.Media
+        local path=ForeverForge.GlobalFontPath and ForeverForge.GlobalFontPath()
+        if not path and media.FontFor then path=media:FontFor("body",G.look or media.look) end
+        if path then return path end
+    end
     if EllesmereUI and type(EllesmereUI.GetFontPath)=="function" then
         local ok,path=pcall(EllesmereUI.GetFontPath)
         if ok and type(path)=="string" then return path end
@@ -39,7 +53,8 @@ local function Label(f,size,y,width)
 end
 local function MoverStyle(f)
     f:SetBackdropColor(.03,.04,.05,G.moving and .65 or 0)
-    f:SetBackdropBorderColor(.05,.82,.62,G.moving and .8 or 0)
+    local r,g,b=G.Accent()
+    f:SetBackdropBorderColor(r,g,b,G.moving and .8 or 0)
 end
 local function Frame(name,width,height,key,y)
     local f=CreateFrame("Frame",name,UIParent,"BackdropTemplate")
@@ -90,6 +105,16 @@ local function AnchorGuide(force)
 end
 
 function G.CreateViews()
+    if G.host=="ForeverForge" and ForeverForge.Media.Palette then
+        local media=ForeverForge.Media
+        G.look=media.look
+        local config=ForeverForge.Config
+        if config and config.GetStore then
+            local ok,key=pcall(function()return config:GetStore("ui"):Get("look","suite")end)
+            if ok and key and key~="suite" then G.look=key end
+        end
+        G.palette=media:Palette(G.look)
+    end
     local f=Frame("ForeverGuideNavigation",300,64,"navigation",NAV_TOP)
     f.arrow=CreateArrow(f)
     f.distance=Label(f,13,-31,290)
@@ -101,17 +126,24 @@ function G.CreateViews()
     local p=Frame("ForeverGuideTravelPrompt",350,64,"prompt",-220)
     p.action=Label(p,16,-8,335);p.action:SetHeight(50)
     views.prompt=p
-    local q=Frame("ForeverGuideSteps",580,110,"guide",NAV_TOP)
-    q.lines={};views.guide=q
+    G.CreateCompact()
     if not G.char.framelessMigration then
         G.char.navigation=nil;G.char.framelessMigration=true;Anchor(f,"navigation",NAV_TOP)
     end
     AnchorGuide(true)
 end
 local states={loading="Planning route…",arrived="Arrived",paused="Route paused",unavailable="Position unavailable",waiting="Waiting for guidance",cast="",disabled="Guidance disabled"}
+function G.CreateCompact()
+    local q=Frame("ForeverGuideSteps",580,110,"guide",G.daylight and -122 or NAV_TOP)
+    q.lines={};views.guide=q
+end
 function G.Render(s)
     local f,p=views.navigation,views.prompt
     if not f then return end
+    if G.SyncTransportArrow and GetTime then
+        local travel=s and s.state~="none" and s.state~="cast" and s.state~="arrived" and not G.moving
+        G.SyncTransportArrow(travel and f.arrow or nil)
+    end
     MoverStyle(f);MoverStyle(p)
     if G.moving then
         f:Show();p:Show();f.title:SetText("Drag navigation · /fguide move to lock")
@@ -138,7 +170,7 @@ function G.Render(s)
     p.action:SetText(s.action or "Use the travel action shown by Shortest Path")
     local x,y,_,map=UnitPosition("player")
     local angle,distance=G.Model.Measure(s,x,y,map,GetPlayerFacing())
-    f.arrow:SetShown(angle~=nil)
+    f.arrow:SetShown(angle~=nil or (G.TransportVisible and G.TransportVisible(f.arrow)))
     if angle then PointArrow(f.arrow, angle) end
     local text=distance and (math.floor(distance+.5)..(G.db.metres and " m" or " yd")) or (states[s.state] or "Waiting for position")
     if distance and s.state=="direct" then text=text.." direct" end
@@ -154,7 +186,7 @@ function G.RenderGuide(lines)
     local f = views.guide
     if not f then return end
     MoverStyle(f)
-    AnchorGuide()
+    if not G.daylight then AnchorGuide() end
     local route = G.snapshot
     local manual = route and route.owner and route.owner ~= "RestedXP" and route.state ~= "none"
     local count = G.db.compactGuide and not manual and math.min(#lines, GUIDE_LINE_LIMIT) or 0

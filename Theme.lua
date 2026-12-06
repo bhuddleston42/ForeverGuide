@@ -1,5 +1,7 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip) then return end
 local _, G = ...
-G.themeName = "Forever Guide"
+G.themeName = "Forever Guide" -- Preserve saved RestedXP theme IDs.
 local nativeThemeName = "WoW Forever Native"
 local goldBorder = "Interface/AddOns/RXPGuides/Textures/GoldAssistant/rxp-borders"
 
@@ -16,7 +18,7 @@ local SECTION_GAP = 7
 
 function G.GetRXP()
     local ace = LibStub and LibStub("AceAddon-3.0",true)
-    return ace and ace:GetAddon("RXPGuides",true)
+    return _G.RXP or (ace and ace:GetAddon("RXPGuides",true))
 end
 
 function G.PrepareRXP()
@@ -33,10 +35,7 @@ function G.PrepareRXP()
         profile.showEnabled=true
         profile.hideGuideWindow=false
     end
-    if not G.char.rxpBackup.enableV2Interface then
-        G.char.rxpBackup.enableV2Interface={present=profile.enableV2Interface~=nil,value=profile.enableV2Interface}
-        profile.enableV2Interface=false
-    end
+    -- Keep the selected renderer even when a Daylight character shares this profile.
     return true
 end
 
@@ -45,7 +44,7 @@ function G.RestoreRXP()
     local profile=rxp and rxp.settings and rxp.settings.profile
     for key,saved in pairs(G.char.rxpBackup or {}) do
         local ours=key=="showEnabled"
-        if profile and profile[key]==ours then
+        if key~="enableV2Interface" and profile and profile[key]==ours then
             if saved.present then profile[key]=saved.value else profile[key]=nil end
         end
     end
@@ -313,6 +312,7 @@ function G.ApplyTheme()
     local rxp = G.GetRXP()
     local profile = rxp and rxp.settings and rxp.settings.profile
     if not (profile and type(rxp.RegisterTheme)=="function") then return false end
+    if profile.enableV2Interface then return true end
     if not skinHooked then
         hooksecurefunc(rxp, "LoadActiveTheme", function() StyleClassicWindow(rxp) end)
         skinHooked = true
@@ -325,17 +325,23 @@ function G.ApplyTheme()
         local base = rxp.themes and (rxp.themes[previous] or rxp.themes["RXP Blue"])
         local theme = {}
         for key, value in pairs(base or {}) do theme[key] = value end
-        theme.name, theme.displayName, theme.author = nativeThemeName, nativeThemeName, "Forever Guide"
+        theme.name, theme.displayName, theme.author = nativeThemeName, nativeThemeName, "Guide Steward"
         theme.applicable = true
         theme.edges = {edge=goldBorder,guideName=goldBorder}
+        if G.host=="EllesmereUI" then
+            theme.font=G.Font()
+            theme.background={.10,.072,.045,.94}
+            theme.bottomFrameBG={.14,.10,.06,.96}
+            theme.bottomFrameHighlight={.29,.19,.08,.95}
+        end
         rxp:RegisterTheme(theme)
         profile.activeTheme = nativeThemeName
     else
         local r,g,b = G.Accent()
         rxp:RegisterTheme({
-        name=G.themeName, displayName="Forever Guide", author="Forever Guide", applicable=true, version=2,
-        background={.022,.027,.035,.97},
-        bottomFrameBG={.048,.056,.069,.95},
+        name=G.themeName, displayName="Guide Steward", author="Guide Steward", applicable=true, version=2,
+        background=G.palette and G.palette.panel or {.022,.027,.035,.97},
+        bottomFrameBG=G.palette and G.palette.header or {.048,.056,.069,.95},
         bottomFrameHighlight={.06+r*.16,.07+g*.16,.085+b*.16,1}, mapPins={r,g,b,1},
         bgTextures={edge="Interface\\Buttons\\WHITE8X8",guideName="Interface\\Buttons\\WHITE8X8",bottom="Interface\\Buttons\\WHITE8X8"},
         tooltip=string.format("|cff%02x%02x%02x",math.floor(r*255),math.floor(g*255),math.floor(b*255)),
@@ -348,14 +354,14 @@ function G.ApplyTheme()
     return true
 end
 
-function G.RestoreTheme()
+function G.RestoreTheme(logout)
     local rxp=G.GetRXP()
     local profile=rxp and rxp.settings and rxp.settings.profile
     local backup=G.char.themeBackup
     if profile and IsForeverGuideTheme(profile.activeTheme) then
         local previous = backup and backup.activeTheme
         profile.activeTheme = previous and not IsForeverGuideTheme(previous) and previous or "RXP Blue"
-        ReloadNativeTheme(rxp, profile)
+        if not logout then ReloadNativeTheme(rxp, profile) end
     end
     G.char.themeBackup=nil
 end

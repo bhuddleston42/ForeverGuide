@@ -1,3 +1,5 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip) then return end
 local _, G = ...
 G.Model = {}
 local M = G.Model

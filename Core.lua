@@ -1,6 +1,8 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip or adapter.daylight) then return end
 local ADDON, G = ...
 _G.ForeverGuide = G
-G.version="0.3.8"
+G.version=G.version or "0.4.0"
 local watcher=CreateFrame("Frame")
 local elapsed,readElapsed=0,0
 local setup,subscribed=false,false
@@ -8,7 +10,7 @@ local overrides={arrow=false,compass=false,restedxp=true,restedxpHideArrow=true,
 local conflicts={"EUI-RestedXP","BeautifulRestedXP","BeautifulRestedXP_Skin","EUI_RestedXP_Skin"}
 local arrowAlpha
 
-function G.Print(text) print("|cff0dd29fForever Guide:|r "..text) end
+function G.Print(text) print("|cff0dd29fGuide Steward:|r "..text) end
 local function Loaded(name)
     local fn=C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
     return fn and fn(name)
@@ -73,7 +75,12 @@ function G.Read()
             route.state, route.point, route.suffix = "direct", goal, 0
         end
     end
-    HideRXPArrow(true)
+    local zygor = G.RoutingProvider() == "zygor"
+    local following = G.ZygorRoutingLeads()
+    if following then
+        G.snapshot = {state="none"}
+    end
+    HideRXPArrow(not zygor or following or journey~=nil)
     G.Render(G.snapshot)
     G.RefreshGuideView()
 end
@@ -97,17 +104,19 @@ function G.Start()
         G.RestoreTheme()
     end
     setup=true
+    G.StartRouting()
     if not subscribed and type(api.Subscribe)=="function" then
         api.Subscribe(function() if setup then G.Read() end end)
         subscribed=true
     end
     local journey,reason=api.Journey()
-    if not journey and reason~="loading" and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
+    if not journey and reason~="loading" and G.db.provider~="zygor" and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
     G.Read()
 end
 
 local function Stop()
     setup=false
+    G.StopRouting()
     G.moving=false
     HideRXPArrow(false)
     G.RestoreTheme()
@@ -128,8 +137,8 @@ end
 local function Options()
     if not options then
         options=CreateFrame("Frame","ForeverGuideOptions",UIParent,"BasicFrameTemplateWithInset")
-        options:SetSize(350,378);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
-        options.TitleText:SetText("Forever Guide")
+        options:SetSize(350,448);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
+        options.TitleText:SetText("Guide Steward")
         local function Button(label,y,fn)
             local b=CreateFrame("Button",nil,options,"UIPanelButtonTemplate")
             b:SetSize(300,26);b:SetPoint("TOP",0,y);b:SetText(label);b:SetScript("OnClick",fn)
@@ -162,12 +171,14 @@ local function Options()
             end)
             themeChoices[mode]=choice
         end
-        ThemeChoice("guide","ForeverGuideClassicThemeChoice","Forever Guide",42)
+        ThemeChoice("guide","ForeverGuideClassicThemeChoice","Guide Steward",42)
         ThemeChoice("native","ForeverGuideNativeThemeChoice","WoW Forever Native",161)
         Button("Reset display positions",-220,function() G.ResetPositions() end)
         Button("Print navigation status",-256,function() G.Command("status") end)
         Button("Toggle compact guide instructions",-292,function() G.Command("compact") end)
         Button("Show RXP window",-328,function() G.Command("guide") end)
+        Button("Route with SPF (clears route)",-364,function() G.RoutingCommand("spf") end)
+        Button("Route with Zygor (clears route)",-400,function() G.RoutingCommand("zygor") end)
     end
     RefreshThemeOptions()
     options:Show()
@@ -175,6 +186,10 @@ end
 
 function G.Command(message)
     local cmd=(message or ""):lower():match("^%s*(%S*)")
+    if cmd=="routing" or cmd=="find" then
+        return SlashCmdList.DAYLIGHTGUIDEFIND(cmd=="find" and message:gsub("^%s*%S+%s*","") or message)
+    end
+    if cmd=="off" and InCombatLockdown() then G.Print("Disable after combat.");return end
     if cmd=="off" then G.db.enabled=false;Stop();G.Print("Disabled; previous settings restored. Reload to refresh SPF's native display.");return end
     if cmd=="on" then G.db.enabled=true;G.Start();return end
     if cmd=="status" then
@@ -182,7 +197,7 @@ function G.Command(message)
         G.Print("v"..G.version.." · "..(setup and "active" or "inactive").." · "..(G.Conflict() or "no competing display").." · "..(s.owner or "no owner").." · "..(s.title or s.state or "no journey").." · guide lines "..(G.guideLineCount or 0))
         return
     end
-    if not setup then G.Print("Not active. Disable competing RXP skins, enable Forever Guide, then reload.");return end
+    if not setup then G.Print("Not active. Disable competing RXP skins, enable Guide Steward, then reload.");return end
     if cmd=="move" or cmd=="prompt" then G.Move()
     elseif cmd=="guide" then
         if not G.ShowNativeGuide() then G.Print("The RestedXP window is not available yet.") end
@@ -191,6 +206,7 @@ function G.Command(message)
         G.RefreshGuideView()
     elseif cmd=="reset" then G.ResetPositions()
     elseif cmd=="resume" then
+        if G.RoutingProvider()=="zygor" then return G.RoutingCommand("resume") end
         if G.api.ResumeRestedXP and G.api.ResumeRestedXP() then G.Print("Following RestedXP.") else G.Print("RestedXP has no navigation target ready.") end
     else Options() end
 end
@@ -205,20 +221,32 @@ watcher:SetScript("OnEvent",function(_,event,name)
     if event=="ADDON_LOADED" and name==ADDON then
         ForeverGuideDB=type(ForeverGuideDB)=="table" and ForeverGuideDB or {}
         ForeverGuideCharDB=type(ForeverGuideCharDB)=="table" and ForeverGuideCharDB or {}
-        G.db,G.char=ForeverGuideDB,ForeverGuideCharDB
+        G.char=ForeverGuideCharDB
+        if not G.char.preferences then
+            G.char.preferences={}
+            for _,key in ipairs({"enabled","theme","themeStyle","metres","compactGuide"}) do
+                G.char.preferences[key]=ForeverGuideDB[key]
+            end
+            if G.host=="ForeverForge" then G.char.preferences.themeStyle="guide" end
+        end
+        G.db=G.char.preferences
+        if G.db.provider~="zygor" then G.db.provider="spf" end
         if G.db.enabled==nil then G.db.enabled=true end
         if G.db.theme==nil then G.db.theme=true end
         if G.db.compactGuide==nil then G.db.compactGuide=true end
         G.RegisterBroker()
         -- Configure before SPF's deferred initialization builds any frames.
         if G.db.enabled and not G.Conflict() then G.ConfigureSPF() end
+    elseif event=="PLAYER_LOGOUT" then
+        if setup then G.RestoreTheme(true);G.RestoreRXP() end
+        G.RestoreSPF()
     elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
         G.Start()
         if setup then G.Read() end
         if event=="PLAYER_REGEN_ENABLED" then G.RefreshNativeWindowLayout() end
     end
 end)
-for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED"}) do watcher:RegisterEvent(event) end
+for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","PLAYER_LOGOUT"}) do watcher:RegisterEvent(event) end
 watcher:SetScript("OnUpdate",function(_,dt)
     elapsed,readElapsed=elapsed+dt,readElapsed+dt
     if not setup then

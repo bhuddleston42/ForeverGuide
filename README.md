@@ -1,22 +1,25 @@
 # Guide Steward
 
-A standalone guide and travel panel for WoW Forever, combining RestedXP quest steps with Shortest Path Forever navigation. Includes optional Ellesmere styling.
+Follow a RestedXP step, find a mailbox or trainer along the way, then return to your guide. RestedXP handles quest progress. Shortest Path Forever (SPF) handles travel by default.
 
-- Connects active guide information with Shortest Path Forever travel.
-- Keeps navigation state per character.
-- Includes broker access: left-click opens RestedXP and right-click opens the guide settings.
+## Choose your setup
 
-## Setup
+- **New installs** need [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Select your usual guide in RestedXP. No guides are bundled.
+- **EllesmereUI, ForeverForge and standard WoW** use the standalone display. Disable competing RestedXP skins. Classic supports custom themes. RestedXP v2 keeps its own renderer.
+- **Daylight** uses the [Daylight SPF](https://www.curseforge.com/wow/addons/daylight-spf) plugin when enabled. Already using [Daylight Guide Navigation](https://www.curseforge.com/wow/addons/daylight-guide-navigation)? Update that addon in place to keep your settings. It takes priority if both are enabled. You only need one.
 
-Requires [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). EllesmereUI, EUI-RestedXP and BeautifulRestedXP_Skin integrations are optional. Use a LibDataBroker display such as Bazooka for the broker controls.
+## While playing
 
-Enable the addon and select your normal RestedXP guide. No guide content is included.
+- Use `/gv` for settings, `/gv guide` for RestedXP and `/gv compact` to toggle step text. The Guide Steward broker opens RestedXP on left-click and settings on right-click.
+- Try `/fd mailbox` or `/fd mage trainer`. When there is no local match, Guide Steward compares known overseas services using SPF travel estimates. Use `/fd cancel` to cancel the detour.
+- Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
+- If another addon owns a shortcut, use `/fguide` or `/duifind`.
 
 [Source code](https://github.com/bhuddleston42/ForeverGuide) · [Report an issue](https://github.com/bhuddleston42/ForeverGuide/issues)
 
 ## Publishing
 
-Push a stable annotated version tag matching the TOC, such as `v0.3.8`, to publish. GitHub Actions validates the source and packages a GitHub release; the connected CurseForge native packager handles the CurseForge Release file through its push webhook. No CurseForge publishing token belongs in this repository or its Actions secrets.
+Push a stable annotated version tag matching the TOC, such as `v0.4.0`, to publish. GitHub Actions validates the source and packages a GitHub release; the connected CurseForge native packager handles the CurseForge Release file through its push webhook. No CurseForge publishing token belongs in this repository or its Actions secrets.
 
 ## Feedback
 

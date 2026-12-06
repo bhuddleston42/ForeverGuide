@@ -1,3 +1,5 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip) then return end
 local _,G=...
 local MAX_TARGET_OFFSET = 7
 
@@ -58,6 +60,26 @@ end
 -- arrow labels, bearing or distance. Keep the engine rendering its own text.
 function G.ReadGuide()
     local rxp=G.GetRXP()
+    local state=rxp and rxp.v2 and rxp.v2.state
+    local player=state and state.player and rxp.player and state.player[rxp.player.name]
+    if player and player.activeStepItems and rxp.settings and rxp.settings.profile
+        and rxp.settings.profile.enableV2Interface then
+        local lines={}
+        for _,card in ipairs(player.activeStepItems) do
+            for i=1,card.activeElementRows or 0 do
+                local row=card.elementRows and card.elementRows[i]
+                local step=row and (row.step or (row.element and row.element.step))
+                local text=row and row.text and row.text:GetText()
+                if step and step.index and rxp.currentGuide and rxp.currentGuide.steps
+                    and rxp.currentGuide.steps[step.index]==step and row:IsShown()
+                    and type(text)=="string" and (not canaccessvalue or canaccessvalue(text)) and text:match("%S") then
+                    lines[#lines+1]={text=text,step=step.index,objective=row.element}
+                end
+            end
+        end
+        G.guideLineCount=#lines
+        return lines
+    end
     local root=rxp and rxp.RXPFrame or _G.RXPFrame
     local pool=root and root.CurrentStepFrame and root.CurrentStepFrame.framePool
     local guide=rxp and rxp.currentGuide
@@ -98,7 +120,7 @@ function G.ShowNativeGuide()
         rxp.settings.ToggleActive()
     end
     profile.hideGuideWindow = false
-    frame:Show()
+    if not profile.enableV2Interface then frame:Show() end
     local events = rxp.v2 and rxp.v2.events
     if events and events.Trigger then
         events:Trigger("GuideWindowRefresh", "visibility", true)
@@ -128,9 +150,21 @@ local function NavigationInstructions(snapshot, instructions)
 end
 
 function G.RefreshGuideView()
-    if not G.views.guide then return end
+    if not G.views.guide and not G.daylight then return end
     local instructions = G.ReadGuide()
-    local routed = NavigationInstructions(G.snapshot, instructions)
+    local snapshot=G.snapshot
+    local detour=G.ZygorDetourTitle and G.ZygorDetourTitle()
+    if detour then
+        snapshot={owner="Zygor",title=detour,state="walking"}
+    elseif not snapshot or not snapshot.owner or snapshot.state=="none" then
+        local rxp=G.GetRXP()
+        local target=rxp and rxp.arrowFrame and rxp.arrowFrame.element
+        if ActiveWaypoint(rxp and rxp.currentGuide,target) then
+            local step,waypoint,whole=G.RoutedStep({owner="RestedXP",goal={map=target.zone,x=target.x/100,y=target.y/100}})
+            if step then snapshot={owner="RestedXP",step=step,target=waypoint,wholeStep=whole,state="waiting"} end
+        end
+    end
+    local routed = NavigationInstructions(snapshot, instructions)
     G.RenderGuide(routed)
-    G.UpdateBroker(G.snapshot, instructions, routed)
+    G.UpdateBroker(snapshot, instructions, routed)
 end

@@ -1,20 +1,38 @@
 ## Interface: 16001
 ## Title: Guide Steward
-## Notes: Independent EUI-styled navigation for Shortest Path Forever and RestedXP.
+## Notes: RestedXP guides, service search and SPF or Zygor travel with Daylight, EUI, Forge or stock UI.
 ## Author: Baraius
-## Version: 0.3.8
+## Version: 0.4.0
 ## X-Curse-Project-ID: 1836171
 ## Dependencies: RXPGuides, ShortestPathForever
-## OptionalDeps: EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
+## OptionalDeps: BaruisaSPFArrival, DaylightUI_ShortestPathForever, DaylightRecipes, ZygorGuidesViewerForever, ForeverForge, ForeverForge_UI, BeautifulRestedXP, EUI_RestedXP_Skin, EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
 ## SavedVariables: ForeverGuideDB
 ## SavedVariablesPerCharacter: ForeverGuideCharDB
 
 Libs\LibStub.lua
 Libs\CallbackHandler-1.0.lua
 Libs\LibDataBroker-1.1.lua
+Bootstrap.lua
 Model.lua
 View.lua
 Theme.lua
 Guide.lua
 Broker.lua
+ClassicDock.lua
+AuxiliaryWindows.lua
+GuideWindow.lua
+GuideControls.lua
+GuideView.lua
+NativeArrow.lua
+SharedArrowPosition.lua
+TransportArrow.lua
+Arrival.lua
+Routing.lua
+Mailboxes.lua
+RecipeSearch.lua
+VendorSearch.lua
+SearchRoute.lua
+SearchCommand.lua
+Daylight.lua
 Core.lua
+Aliases.lua

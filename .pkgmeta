@@ -10,6 +10,9 @@ ignore:
   - tests
   - tools
   - assets
+  - .previews
 required-dependencies:
   - restedxp-guide
   - shortest-path-forever
+optional-dependencies:
+  - daylight-spf

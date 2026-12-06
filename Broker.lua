@@ -1,6 +1,8 @@
+local adapter = select(2, ...)
+if adapter and (adapter.skip) then return end
 local _, Guide = ...
 local LDB = LibStub("LibDataBroker-1.1")
-local name = "Forever Guide"
+local name = "Guide Steward"
 local broker, route, instructions, routedInstructions
 local statuses = {
     arrived = "At destination",
@@ -44,13 +46,13 @@ local function UpdateText()
     end
     if route and route.step then return ("Step %d"):format(route.step) end
     if route and route.owner == "RestedXP" then return "RestedXP route" end
-    return "Forever Guide"
+    return "Guide Steward"
 end
 
 local function ShowTooltip(tooltip)
     tooltip:AddLine(name, Guide.Accent())
     if not Guide.db.enabled then
-        tooltip:AddLine("Forever Guide is off.", .85, .85, .85)
+        tooltip:AddLine("Guide Steward is off.", .85, .85, .85)
     elseif route then
         if route.owner and route.owner ~= "RestedXP" and route.title then
             tooltip:AddLine(route.title, 1, 1, 1, true)
@@ -76,13 +78,13 @@ local function ShowTooltip(tooltip)
     end
     tooltip:AddLine(" ")
     tooltip:AddLine("Left-click opens RestedXP", .85, .85, .85)
-    tooltip:AddLine("Right-click opens Forever Guide settings", .85, .85, .85)
+    tooltip:AddLine("Right-click opens Guide Steward settings", .85, .85, .85)
     tooltip:AddLine("Shift-left-click resumes RestedXP navigation", .85, .85, .85)
 end
 
 function Guide.RegisterBroker()
     if broker then return end
-    broker = LDB:NewDataObject(name, {
+    broker = LDB:NewDataObject("Forever Guide", { -- Preserve existing broker positions.
         type = "data source",
         label = name,
         icon = "Interface\\Icons\\INV_Misc_Map_01",
