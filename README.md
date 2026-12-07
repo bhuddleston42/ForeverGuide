@@ -15,6 +15,14 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 - Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
 - If another addon owns a shortcut, use `/fguide` or `/duifind`.
 
+## Put it on your bar
+
+A broker is a small icon or live readout from an addon. Choose **Forever Guide** to open RestedXP with a left-click or Guide Steward settings with a right-click.
+
+- **Ellesmere UI** — In Data Bars, add a **Broker Plugin** block and choose the source.
+- **Daylight** — Pick the broker for a **Data Texts** slot in the Info Panel.
+- **Standalone bars** — Try the new [Broker Warden](https://github.com/bhuddleston42/BrokerWarden), Titan Panel or Bazooka. One display is enough.
+
 [Source code](https://github.com/bhuddleston42/ForeverGuide) · [Report an issue](https://github.com/bhuddleston42/ForeverGuide/issues)
 
 ## Publishing
