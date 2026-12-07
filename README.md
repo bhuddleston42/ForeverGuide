@@ -2,6 +2,8 @@
 
 Follow a RestedXP step, find a mailbox or trainer along the way, then return to your guide. RestedXP handles quest progress. Shortest Path Forever (SPF) handles travel by default.
 
+![Guide step and direction arrow beside the minimap](https://media.forgecdn.net/attachments/2316/5/guide-steward-context-png.png)
+
 ## Choose your setup
 
 - **New installs** need [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Select your usual guide in RestedXP. No guides are bundled.
@@ -15,7 +17,7 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 - Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
 - If another addon owns a shortcut, use `/fguide` or `/duifind`.
 
-## Put it on your bar
+## What's a broker?
 
 A broker is a small icon or live readout from an addon. Choose **Forever Guide** to open RestedXP with a left-click or Guide Steward settings with a right-click.
 
