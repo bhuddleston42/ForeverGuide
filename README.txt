@@ -1,4 +1,4 @@
-Guide Steward 0.4.0
+Guide Steward 0.4.2
 ===================
 
 Guide Steward pairs RestedXP instructions with Shortest Path Forever (SPF)
@@ -31,3 +31,8 @@ arrow enabled. It draws its own arrow. A manual route can pause following.
 Standalone /gv off and /gv on restore or resume the replacement display.
 The Guide Steward broker opens RestedXP on left click, resumes routing on
 Shift-left click and opens options on right click.
+
+Search arrival
+
+Open /gv and adjust Search arrival distance. In Daylight, look under Guide routing.
+/fd radius shows the arrival distance for this character. The default is 3 yards. Use /fd radius 5 to set a whole number from 1 to 50, or /fd radius reset to restore 3. This affects only search detours. Older SPF versions without held-route and journey-state support use their own arrival setting. Use /fd cancel if a map point is unreachable.

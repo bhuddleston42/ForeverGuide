@@ -8,7 +8,7 @@ if G.skip then return end
 _G.GuideStewardOwner = addon
 G.daylight = legacy or not not (DaylightUI and loaded and loaded("DaylightUI_ShortestPathForever"))
 G.standalone = not G.daylight
-G.version = "0.4.0"
+G.version = "0.4.2"
 G.host = G.daylight and "Daylight" or EllesmereUI and "EllesmereUI" or
     ForeverForge and ForeverForge.Media and "ForeverForge" or "WoW"
 

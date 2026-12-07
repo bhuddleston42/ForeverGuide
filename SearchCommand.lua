@@ -1,7 +1,7 @@
 local adapter = select(2, ...)
 if adapter and (adapter.skip) then return end
 local _, ns = ...
-local serial = 0
+local serial, watching = 0, 0
 local shortCommand = "/duifind"
 
 local function report(message)
@@ -9,7 +9,7 @@ local function report(message)
 end
 
 local function watchArrival(token, label)
-    if serial ~= token or not ns.SearchRouteStatus then return end
+    if watching ~= token or not ns.SearchRouteStatus then return end
     local active, ended = ns.SearchRouteStatus()
     if active then
         C_Timer.After(0.5, function() watchArrival(token, label) end)
@@ -42,6 +42,8 @@ local function search(query, token, deadline)
         local label = destination.item and (destination.item .. " at " .. destination.name) or destination.name
         report(("%s — %s (%.1f, %.1f)"):format(label, info and info.name or tostring(destination.map),
             destination.x * 100, destination.y * 100))
+        -- A failed lookup or a routing status query leaves the prior detour active.
+        watching=token
         C_Timer.After(0.5, function() watchArrival(token, label) end)
     end
     local destination, reason, selecting = ns.RouteToNearest(locations, query, ready, function() return serial == token end)
@@ -53,7 +55,26 @@ local function handle(input)
     local query = (input or ""):match("^%s*(.-)%s*$")
     if query == "" or query:lower() == "help" then
         report(("%s mailbox  ·  %s <vendor item>  ·  %s cancel"):format(shortCommand, shortCommand, shortCommand))
+        report(shortCommand .. " radius [1-50|reset]  ·  Search arrival in yards (default 3)")
         if ns.RoutingCommand then report(shortCommand .. " routing spf|zygor|status|resume") end
+        return
+    end
+    local lower=query:lower()
+    if lower=="radius" or lower:match("^radius%s+") then
+        local value=lower:match("^radius%s+(.+)$")
+        if value then
+            local yards=value=="reset" and 3 or tonumber(value)
+            if not yards or yards%1~=0 or yards<1 or yards>50 then
+                report("Choose 1 to 50 whole yards or use " .. shortCommand .. " radius reset.")
+                return
+            end
+            if not ns.db then report("Guide settings are still loading.") return end
+            ns.SetSearchRadius(yards)
+            if ns.RefreshSearchRadius then ns.RefreshSearchRadius() end
+            local api=ns.daylight and DaylightUI and DaylightUI.API
+            if api and api.RefreshOptions and api.IsOptionsShown and api.IsOptionsShown() then api.RefreshOptions() end
+        end
+        report(("Search arrival distance: %d yd."):format(ns.SearchRadius()))
         return
     end
     local engine = query:lower():match("^routing%s*(.*)$")

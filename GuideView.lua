@@ -76,7 +76,12 @@ local function watchCardPosition(container)
         end
         -- Daylight has finished docking/repositioning the cards. Resolve now,
         -- before hover/scroll measurement can consume an invalid child rect.
-        if left and right then resolveCards(player) end
+        if left and right then
+            resolveCards(player)
+            -- A scrollbar drag or animated tracker resize can finish after the
+            -- last RXP refresh, with no further mouse event on the cards.
+            queueCards()
+        end
     end)
 end
 
@@ -88,6 +93,28 @@ local function watchCardInput(frame)
     if frame.GetScript and type(frame:GetScript("OnMouseWheel"))=="function" then
         frame:HookScript("OnMouseWheel",queueCards)
     end
+end
+
+-- Only compare screen positions in a real Daylight clip. A card outside
+-- it can have a perfectly valid top while every visible card is missing.
+local function viewport(clip)
+    if not (clip and clip.DoesClipChildren and clip:DoesClipChildren() and clip.GetBottom) then return end
+    local top,bottom=plainNumber(clip:GetTop()),plainNumber(clip:GetBottom())
+    if top and bottom and top-bottom>1 then return top,bottom end
+end
+
+local function intersects(face,clip,top,bottom)
+    local y=plainNumber(face:GetTop())
+    if not y then return false end
+    if not top or not face.GetBottom then return true end
+    local base=plainNumber(face:GetBottom())
+    if not base then return true end
+    if face.GetEffectiveScale and clip.GetEffectiveScale then
+        local a,b=plainNumber(face:GetEffectiveScale()),plainNumber(clip:GetEffectiveScale())
+        if not a or not b or b<=0 then return true end
+        y,base=y*a/b,base*a/b
+    end
+    return y>bottom and base<top and y>base
 end
 
 local function checkCards()
@@ -114,6 +141,7 @@ local function checkCards()
     end
     if not (plainNumber(frame:GetTop()) and plainNumber(content:GetTop()) and
         (plainNumber(content:GetWidth()) or 0)>1) then return end
+    local top,bottom=viewport(clip)
     local count,resolved=0,false
     for _,item in ipairs(player.activeStepItems or {}) do
         local child=item.frame
@@ -125,12 +153,14 @@ local function checkCards()
                 watchCardInput(row.button)
                 watchCardInput(row.button and row.button.rxpHoverFrame)
             end
-            count=count+1
-            -- Partially clipped/scrolled cards are not a reason to reset layout.
-            if plainNumber(child:GetTop()) then resolved=true end
+            local face=top and item.card or child
+            if face:IsShown() then
+                count=count+1
+                if intersects(face,clip,top,bottom) then resolved=true end
+            end
         end
     end
-    if resolved then cardLastAttempt[container]=nil;return end
+    if resolved then return end
     if count==0 then return end
     if InCombatLockdown and InCombatLockdown() then return end
     local now=GetTime()
@@ -140,7 +170,16 @@ local function checkCards()
     cardLayingOut=true
     -- Use RXP's own layout. Do not replace content, move the viewport, change
     -- the guide step, clear an intentional fold, or reset a scrolling offset.
-    pcall(container.DoLayout,container)
+    -- Follow RXP's ReconcileActiveStepItems layout order without rebuilding
+    -- the guide, broadcasting progress or changing the selected step.
+    if pcall(container.DoLayout,container) then
+        for _,item in ipairs(player.activeStepItems or {}) do
+            local child=item.frame
+            if child and child:IsShown() and child:GetParent()==content and type(item.LayoutElements)=="function" then
+                pcall(item.LayoutElements,item)
+            end
+        end
+    end
     resolveCards(player)
     cardLayingOut=nil
 end

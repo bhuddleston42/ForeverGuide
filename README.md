@@ -28,3 +28,8 @@ Push a stable annotated version tag matching the TOC, such as `v0.4.0`, to publi
 ## Testing
 
 Release packaging and Lua syntax are checked automatically. Included regression tests use simulated game APIs. Real gameplay and combinations of third-party addons can expose additional issues; please report them.
+
+Search arrival
+
+Open /gv and adjust Search arrival distance. In Daylight, look under Guide routing.
+/fd radius shows the arrival distance for this character. The default is 3 yards. Use /fd radius 5 to set a whole number from 1 to 50, or /fd radius reset to restore 3. This affects only search detours. Older SPF versions without held-route and journey-state support use their own arrival setting. Use /fd cancel if a map point is unreachable.

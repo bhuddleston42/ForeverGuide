@@ -128,6 +128,20 @@ local function nearest(locations, here)
     return best, chosenRegion, services
 end
 
+-- A held stop keeps SPF guiding through its ordinary arrival distance.
+-- Release only our stop, using SPF's same-world distance to the final goal.
+local held
+function ns.SearchRadius()
+    local r=ns.db and ns.db.searchRadius
+    return number(r) and r>=1 and r<=50 and r%1==0 and r or 3
+end
+
+function ns.SetSearchRadius(yards)
+    if not ns.db or not number(yards) or yards%1~=0 or yards<1 or yards>50 then return false end
+    ns.db.searchRadius=yards
+    return true
+end
+
 local function navigate(best, overseas, api, useZygor)
     local title = best.name
     local kind
@@ -140,7 +154,23 @@ local function navigate(best, overseas, api, useZygor)
         if ok then return best end
         return nil, problem
     end
-    if api.Navigate(OWNER, best.map, best.x, best.y, title, kind) then
+    local canHold = type(api.NavigateRoute)=="function" and type(api.JourneyState)=="function"
+        and type(api.CurrentStop)=="function" and type(api.Cancel)=="function"
+    local accepted
+    if canHold then
+        local stops={{map=best.map,x=best.x,y=best.y,title=title,kind=kind,hold=true}}
+        local prior=api.JourneyState()
+        accepted=api.NavigateRoute(OWNER,stops)
+        -- An identical point handed over by another owner keeps its old hold
+        -- flag. Resubmit as owner so SPF compares the stop options as well.
+        if accepted and prior and prior.busy and prior.owner~=OWNER and api.CurrentStop(OWNER) then
+            api.NavigateRoute(OWNER,stops)
+        end
+    else
+        accepted=api.Navigate(OWNER, best.map, best.x, best.y, title, kind)
+    end
+    if accepted then
+        held=canHold and api or nil
         -- SPF can transfer a stop at identical coordinates without replacing its old label.
         if api.RenameStop then api.RenameStop(OWNER, 1, title) end
         return best
@@ -209,7 +239,22 @@ end
 function ns.SearchRouteStatus()
     if ns.RoutingProvider and ns.RoutingProvider() == "zygor" then return ns.ZygorSearchStatus() end
     local api = ShortestPathForever and ShortestPathForever.API
-    if not api or type(api.CurrentStop) ~= "function" or type(api.Ended) ~= "function" then return end
-    if api.CurrentStop(OWNER) then return true end
-    return false, api.Ended(OWNER)
+    if not api or type(api.CurrentStop) ~= "function" or (held~=api and type(api.Ended)~="function") then return end
+    local current,why=api.CurrentStop(OWNER)
+    if current then
+        if held==api then
+            local state=api.JourneyState()
+            if state and state.owner==OWNER and not state.blocked and not state.preview
+                and number(state.distance) and state.distance>=0 and state.distance<=ns.SearchRadius()
+                and not InCombatLockdown() and not UnitIsDeadOrGhost("player") and not UnitOnTaxi("player")
+                and api.Cancel(OWNER) then
+                held=nil
+                return false,"arrived"
+            end
+        end
+        return true
+    end
+    if held==api and why=="loading" then return true end
+    held=nil
+    return false, api.Ended and api.Ended(OWNER)
 end

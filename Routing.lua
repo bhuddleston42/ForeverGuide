@@ -143,7 +143,8 @@ local function start(destination, key)
     changing = true
     removeOwned()
     local ok, result = pcall(p.SetWaypoint, p, destination.map, destination.x, destination.y,
-        { type = "manual", title = destination.title, findpath = true, cleartype = true }, true)
+        { type = "manual", title = destination.title, findpath = true, cleartype = true,
+          radius = key=="search" and (ns.SearchRadius and ns.SearchRadius() or 3) or nil }, true)
     changing = nil
     if not ok or type(result) ~= "table" then
         targetKey = nil
@@ -338,6 +339,7 @@ end
 function ns.ZygorSearchStatus()
     if mode ~= "zygor" then return end
     if not detour then return false, ended end
+    if owned and ns.SearchRadius then owned.radius=ns.SearchRadius() end
     -- Only call arrival at the actual destination, never an intermediate ship,
     -- flight or portal point from Zygor's displayed travel route.
     local hbd = LibStub and LibStub("HereBeDragons-2.0", true)
@@ -345,7 +347,7 @@ function ns.ZygorSearchStatus()
         local x, y, instance = hbd:GetPlayerWorldPosition()
         local dx, dy, targetInstance = hbd:GetWorldCoordinatesFromZone(detour.x, detour.y, detour.map)
         if number(x) and number(y) and number(dx) and number(dy) and instance and instance == targetInstance
-            and (x - dx)^2 + (y - dy)^2 <= 15^2 then
+            and (x - dx)^2 + (y - dy)^2 <= (ns.SearchRadius and ns.SearchRadius() or 3)^2 then
             removeOwned()
             detour, targetKey, ended = nil, nil, "arrived"
             schedule()
@@ -367,6 +369,11 @@ local function registerOptions()
                 { type = "dropdown", key = "provider", label = "Routing engine",
                     values = { spf = "Shortest Path Forever", zygor = "Zygor" },
                     desc = "Switching clears the current route. Zygor requires its viewer and travel pathfinding. RestedXP keeps your guide instructions." },
+                { type = "slider", label = "Search arrival distance (yards)", min = 1, max = 50, step = 1,
+                    desc = "How close this character gets before /fd ends a search. Ordinary guide routes are unchanged.",
+                    get = function() return ns.SearchRadius and ns.SearchRadius() or 3 end,
+                    set = function(value) return ns.SetSearchRadius(value) end,
+                    default = function() return 3 end },
                 { type = "button", label = "Resume RestedXP routing", func = function() ns.RoutingCommand("resume") end },
             } },
         } } } },

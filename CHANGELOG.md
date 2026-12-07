@@ -1,3 +1,7 @@
+## 0.4.2
+
+- Set the search arrival distance in settings. Recover blank embedded RestedXP cards after scrolling or resizing while preserving guide progress.
+
 ## 0.4.0
 
 - Follow RestedXP in Daylight, EllesmereUI, ForeverForge or standard WoW. Existing Daylight Guide Navigation installs keep their settings and take priority when both are enabled.

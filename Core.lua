@@ -2,7 +2,7 @@ local adapter = select(2, ...)
 if adapter and (adapter.skip or adapter.daylight) then return end
 local ADDON, G = ...
 _G.ForeverGuide = G
-G.version=G.version or "0.4.0"
+G.version=G.version or "0.4.2"
 local watcher=CreateFrame("Frame")
 local elapsed,readElapsed=0,0
 local setup,subscribed=false,false
@@ -137,7 +137,7 @@ end
 local function Options()
     if not options then
         options=CreateFrame("Frame","ForeverGuideOptions",UIParent,"BasicFrameTemplateWithInset")
-        options:SetSize(350,448);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
+        options:SetSize(350,518);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
         options.TitleText:SetText("Guide Steward")
         local function Button(label,y,fn)
             local b=CreateFrame("Button",nil,options,"UIPanelButtonTemplate")
@@ -179,8 +179,39 @@ local function Options()
         Button("Show RXP window",-328,function() G.Command("guide") end)
         Button("Route with SPF (clears route)",-364,function() G.RoutingCommand("spf") end)
         Button("Route with Zygor (clears route)",-400,function() G.RoutingCommand("zygor") end)
+        local label=options:CreateFontString(nil,"ARTWORK","GameFontNormal")
+        label:SetPoint("TOPLEFT",26,-441)
+        local slider=CreateFrame("Slider",nil,options,"OptionsSliderTemplate")
+        slider:SetPoint("TOPLEFT",26,-466)
+        slider:SetWidth(219)
+        slider:SetMinMaxValues(1,50)
+        slider:SetValueStep(1)
+        slider:SetObeyStepOnDrag(true)
+        if slider.Low then slider.Low:SetText("1") end
+        if slider.High then slider.High:SetText("50") end
+        slider.tooltipText="Distance for this character’s /fd searches only. Default 3 yards."
+        local updating=false
+        function G.RefreshSearchRadius()
+            local yards=G.SearchRadius()
+            updating=true
+            slider:SetValue(yards)
+            updating=false
+            label:SetText(("Search arrival distance   %d yd"):format(yards))
+        end
+        slider:SetScript("OnValueChanged",function(_,value)
+            if updating then return end
+            local yards=math.floor(value+.5)
+            if G.SetSearchRadius(yards) then label:SetText(("Search arrival distance   %d yd"):format(yards)) end
+        end)
+        local reset=CreateFrame("Button",nil,options,"UIPanelButtonTemplate")
+        reset:SetSize(70,24)
+        reset:SetPoint("TOPRIGHT",-25,-462)
+        reset:SetText("Reset")
+        reset:SetScript("OnClick",function() G.SetSearchRadius(3) G.RefreshSearchRadius() end)
+        options.radiusSlider,options.radiusReset=slider,reset
     end
     RefreshThemeOptions()
+    G.RefreshSearchRadius()
     options:Show()
 end
 
