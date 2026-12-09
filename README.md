@@ -7,8 +7,12 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 ## Choose your setup
 
 - **New installs** need [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Select your usual guide in RestedXP. No guides are bundled.
-- **EllesmereUI, ForeverForge and standard WoW** use the standalone display. Disable competing RestedXP skins. Classic supports custom themes. RestedXP v2 keeps its own renderer.
-- **Daylight** uses the [Daylight SPF](https://www.curseforge.com/wow/addons/daylight-spf) plugin when enabled. Already using [Daylight Guide Navigation](https://www.curseforge.com/wow/addons/daylight-guide-navigation)? Update that addon in place to keep your settings. It takes priority if both are enabled. You only need one.
+- **Ellesmere UI, ForeverForge and standard WoW** use the standalone display. Disable competing RestedXP skins. Classic supports custom themes. RestedXP v2 keeps its own renderer.
+- **Daylight** uses the [Daylight SPF](https://www.curseforge.com/wow/addons/daylight-spf) plugin when enabled.
+
+## Moving from Daylight Guide Navigation
+
+Install [Guide Steward](https://www.curseforge.com/wow/addons/guide-steward) 0.5.0 or later with RestedXP Guides and Shortest Path Forever. Keep Daylight SPF enabled. Leave both guide addons enabled, log in on each character that used Daylight Guide Navigation, then log out normally to save. After each character has imported its settings, remove Daylight Guide Navigation. Keep Guide Steward for future updates.
 
 ## While playing
 

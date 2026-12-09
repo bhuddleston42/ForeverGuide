@@ -2,7 +2,7 @@ local adapter = select(2, ...)
 if adapter and (adapter.skip or adapter.daylight) then return end
 local ADDON, G = ...
 _G.ForeverGuide = G
-G.version=G.version or "0.4.2"
+G.version=G.version or "0.5.0"
 local watcher=CreateFrame("Frame")
 local elapsed,readElapsed=0,0
 local setup,subscribed=false,false

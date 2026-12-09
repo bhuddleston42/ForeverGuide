@@ -1,16 +1,16 @@
-Guide Steward 0.4.2
+Guide Steward 0.5.0
 ===================
 
 Guide Steward pairs RestedXP instructions with Shortest Path Forever (SPF)
 or optional Zygor travel. RestedXP owns quest and step progression.
 
 Keep RXPGuides and ShortestPathForever enabled. The standalone display
-uses EllesmereUI, ForeverForge or standard WoW styling. Disable other RXP
+uses Ellesmere UI, ForeverForge or standard WoW styling. Disable other RXP
 replacement skins before using it. Classic RXP supports custom themes.
 RXP v2 keeps its own renderer and supplies text to the compact display.
 
 With DaylightUI_ShortestPathForever active, Daylight owns the display.
-Existing Daylight Guide Navigation users can keep that addon enabled.
+Install Guide Steward 0.5.0 or later with RestedXP Guides and Shortest Path Forever. Keep Daylight SPF enabled. Leave both guide addons enabled, log in on each character that used Daylight Guide Navigation, then log out normally to save. After each character has imported its settings, remove Daylight Guide Navigation. Keep Guide Steward for future updates.
 It runs the same navigation code and takes precedence if both are enabled.
 The two entry points retain separate settings and saved positions.
 
