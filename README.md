@@ -14,10 +14,16 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 
 Install [Guide Steward](https://www.curseforge.com/wow/addons/guide-steward) 0.5.0 or later with RestedXP Guides and Shortest Path Forever. Keep Daylight SPF enabled. Leave both guide addons enabled, log in on each character that used Daylight Guide Navigation, then log out normally to save. After each character has imported its settings, remove Daylight Guide Navigation. Keep Guide Steward for future updates.
 
+## Quest NPC locations from QuestieDB
+
+When you type `/fd Sergra Darkthorn`, Guide Steward looks up her location in QuestieDB and sends it to your selected routing addon. Enable QuestieDB to search for quest givers and turn-in NPCs by name.
+
+Thank you to Logonz for the database code and to the Questie data contributors who record and correct where quests start and end. [Get QuestieDB on CurseForge](https://www.curseforge.com/wow/addons/questiedb) · [QuestieDB project](https://github.com/Questie/QuestieDB)
+
 ## While playing
 
 - Use `/gv` for settings, `/gv guide` for RestedXP and `/gv compact` to toggle step text. The Guide Steward broker opens RestedXP on left-click and settings on right-click.
-- Find a friendly quest giver or turn-in NPC by name with `/fd Sergra Darkthorn`. QuestieDB provides the known locations for your faction.
+- Find a friendly quest giver or turn-in NPC by name with `/fd Sergra Darkthorn`.
 - Try `/fd mailbox` or `/fd mage trainer`. When there is no local match, Guide Steward compares known overseas services using SPF travel estimates. Use `/fd cancel` to cancel the detour.
 - Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
 - If another addon owns a shortcut, use `/fguide` or `/duifind`.
