@@ -8,7 +8,7 @@ local importing = loaded and loaded(old)
 G.skip = previous ~= nil or (importing and not _G.GuideStewardHandoff)
 G.daylight = not not (DaylightUI and loaded and loaded("DaylightUI_ShortestPathForever"))
 G.standalone = not G.daylight
-G.version = "0.5.0"
+G.version = "0.5.1"
 G.host = G.daylight and "Daylight" or EllesmereUI and "EllesmereUI" or
     ForeverForge and ForeverForge.Media and "ForeverForge" or "WoW"
 if not G.skip then _G.GuideStewardOwner = addon end

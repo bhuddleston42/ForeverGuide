@@ -1,4 +1,4 @@
-Guide Steward 0.5.0
+Guide Steward 0.5.1
 ===================
 
 Guide Steward pairs RestedXP instructions with Shortest Path Forever (SPF)

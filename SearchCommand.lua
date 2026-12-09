@@ -30,7 +30,7 @@ local function search(query, token, deadline)
         if GetTime() < deadline then
             C_Timer.After(0.3, function() search(query, token, deadline) end)
         else
-            report("The vendor catalogue is still loading. Try your search again in a moment.")
+            report("The search catalogue is still loading. Try your search again in a moment.")
         end
         return
     end
@@ -55,6 +55,7 @@ local function handle(input)
     local query = (input or ""):match("^%s*(.-)%s*$")
     if query == "" or query:lower() == "help" then
         report(("%s mailbox  ·  %s <vendor item>  ·  %s cancel"):format(shortCommand, shortCommand, shortCommand))
+        report(shortCommand .. " <NPC name>  ·  Find a quest giver, turn-in NPC or service")
         report(shortCommand .. " radius [1-50|reset]  ·  Search arrival in yards (default 3)")
         if ns.RoutingCommand then report(shortCommand .. " routing spf|zygor|status|resume") end
         return

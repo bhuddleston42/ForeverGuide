@@ -78,7 +78,12 @@ end
 
 -- A fresh account, a version change or a faction switch may precede SPF's
 -- first saved read. Read the public QuestieDB entities in small frame slices.
-local function readCatalogue(db, side)
+local function hasQuests(getter, id)
+    local quests = getter and getter(id)
+    return type(quests) == "table" and next(quests) ~= nil
+end
+
+local function readCatalogue(db, side, saved)
     local zone = db.Support.Get("ZoneDB")
     local maps = ns.AreaLookup(zone.private, "areaIdToUiMapId")
     local parents = ns.AreaLookup(zone.private, "subZoneToParentZone")
@@ -89,20 +94,26 @@ local function readCatalogue(db, side)
     for _, key in pairs(serviceFlags) do
         serviceMask = bit.bor(serviceMask, flags[key] or 0)
     end
-    for _, id in ipairs(db.Item.GetAllIds()) do
-        local sold = db.Item.vendors(id)
-        if sold and sold[1] then
-            local name = db.Item.name(id)
-            if name then
-                entries.items[id] = { name = name, vendors = sold }
-                for _, who in ipairs(sold) do vendors[who] = true end
+    if saved then
+        entries.items = saved.items
+        for id, npc in pairs(saved.npcs) do entries.npcs[id] = npc end
+    else
+        for _, id in ipairs(db.Item.GetAllIds()) do
+            local sold = db.Item.vendors(id)
+            if sold and sold[1] then
+                local name = db.Item.name(id)
+                if name then
+                    entries.items[id] = { name = name, vendors = sold }
+                    for _, who in ipairs(sold) do vendors[who] = true end
+                end
             end
+            coroutine.yield()
         end
-        coroutine.yield()
     end
     for _, id in ipairs(db.Npc.GetAllIds()) do
         local mask = db.Npc.npcFlags(id) or 0
-        if vendors[id] or bit.band(mask, serviceMask) ~= 0 then
+        if not entries.npcs[id] and (vendors[id] or bit.band(mask, serviceMask) ~= 0
+            or hasQuests(db.Npc.questStarts, id) or hasQuests(db.Npc.questEnds, id)) then
             local faction = db.Npc.friendlyToFaction(id)
             if faction == side or faction == "AH" then
                 local spots = {}
@@ -126,28 +137,29 @@ local function readCatalogue(db, side)
     return entries
 end
 
-local function catalogue(side)
+local function catalogue(side, serviceSearch)
     local saved = savedCatalogue(side)
-    if saved then
-        cold = nil
+    local db = LibQuestieDB
+    -- A saved Nearby catalogue covers services. Quest endpoints come from
+    -- the live database, even on characters with a populated Nearby cache.
+    if saved and (serviceSearch or not (db and db.Item and db.Npc and db.Support and db.Enum)) then
         return saved
     end
-    local db = LibQuestieDB
     if not (db and db.Item and db.Npc and db.Support and db.Enum) then
-        return nil, "Enable QuestieDB to search vendor stock."
+        return nil, "Enable QuestieDB to search for NPCs and vendor items."
     end
     local corrected = not (Questie and Questie.API) or Questie.API.isReady == true
-    if not cold or cold.side ~= side or cold.corrected ~= corrected then
-        local job = { side = side, corrected = corrected }
+    if not cold or cold.side ~= side or cold.corrected ~= corrected or cold.saved ~= saved then
+        local job = { side = side, corrected = corrected, saved = saved }
         cold = job
-        local scan = coroutine.create(function() return readCatalogue(db, side) end)
+        local scan = coroutine.create(function() return readCatalogue(db, side, saved) end)
         local function pump()
             if cold ~= job then return end
             local finish = debugprofilestop() + 1
             repeat
                 local ok, value = coroutine.resume(scan)
                 if not ok then
-                    job.failure = "Could not read the QuestieDB vendor catalogue: " .. tostring(value)
+                    job.failure = "Could not read the QuestieDB search catalogue: " .. tostring(value)
                     return
                 end
                 if coroutine.status(scan) == "dead" then
@@ -177,12 +189,12 @@ end
 function ns.FindVendorLocations(query)
     local side = factionKeys[UnitFactionGroup("player")]
     if not side then return {}, "Your faction is not available yet." end
-    local read, reason, pending = catalogue(side)
-    if not read then return {}, reason, pending end
     local term = normalized(query or "")
-    if term == "" then return {}, "Enter an item, vendor or service name." end
+    if term == "" then return {}, "Enter an item, NPC or service name." end
+    local profession = professionQuery(term)
+    local read, reason, pending = catalogue(side, profession or serviceFlags[term])
+    if not read then return {}, reason, pending end
     local result = {}
-    local profession=professionQuery(term)
     if profession then
         for _,npc in pairs(read.npcs) do
             if professionTrainer(npc,profession,read.flags) then addSpawns(result,npc) end
@@ -209,6 +221,12 @@ function ns.FindVendorLocations(query)
                 end
             end
         end
+    end
+    if not next(exact) then
+        for _, npc in pairs(read.npcs) do
+            if normalized(npc.name) == term then addSpawns(result, npc) end
+        end
+        if #result > 0 then return result end
     end
     local matches = next(exact) and exact or partial
     local name, vendors = next(matches)

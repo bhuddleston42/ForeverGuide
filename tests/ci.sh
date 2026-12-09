@@ -12,3 +12,4 @@ lua5.1 tests/overseas-search.lua .
 
 lua5.1 tests/transport-arrow.lua .
 lua5.1 tests/handoff.lua .
+lua5.1 tests/quest-npcs.lua .

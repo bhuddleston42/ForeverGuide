@@ -2,7 +2,7 @@
 ## Title: Guide Steward
 ## Notes: RestedXP guides, service search and SPF or Zygor travel with Daylight, Ellesmere UI, ForeverForge or stock UI.
 ## Author: Baraius
-## Version: 0.5.0
+## Version: 0.5.1
 ## X-Guide-Steward-Import: 1
 ## X-Curse-Project-ID: 1836171
 ## Dependencies: RXPGuides, ShortestPathForever

@@ -17,6 +17,7 @@ Install [Guide Steward](https://www.curseforge.com/wow/addons/guide-steward) 0.5
 ## While playing
 
 - Use `/gv` for settings, `/gv guide` for RestedXP and `/gv compact` to toggle step text. The Guide Steward broker opens RestedXP on left-click and settings on right-click.
+- Find a friendly quest giver or turn-in NPC by name with `/fd Sergra Darkthorn`. QuestieDB provides the known locations for your faction.
 - Try `/fd mailbox` or `/fd mage trainer`. When there is no local match, Guide Steward compares known overseas services using SPF travel estimates. Use `/fd cancel` to cancel the detour.
 - Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
 - If another addon owns a shortcut, use `/fguide` or `/duifind`.

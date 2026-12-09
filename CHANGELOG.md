@@ -1,3 +1,7 @@
+## 0.5.1
+
+Search for friendly quest givers and turn-in NPCs by name. For example, Horde characters can use `/fd Sergra Darkthorn` to find her at the Crossroads.
+
 ## 0.5.0
 
 Guide Steward now imports Daylight window positions and character preferences.
