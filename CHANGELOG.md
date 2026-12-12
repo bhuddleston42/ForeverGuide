@@ -1,3 +1,7 @@
+## 0.5.2
+
+- Finding a flight master compares walking distances when Shortest Path Forever has walking data for the area.
+
 ## 0.5.1
 
 Search for friendly quest givers and turn-in NPCs by name. For example, Horde characters can use `/fd Sergra Darkthorn` to find her at the Crossroads.

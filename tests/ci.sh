@@ -9,6 +9,7 @@ lua5.1 tests/card-layout.lua .
 lua5.1 tests/routing.lua .
 
 lua5.1 tests/overseas-search.lua .
+lua5.1 tests/flight-master.lua .
 
 lua5.1 tests/transport-arrow.lua .
 lua5.1 tests/handoff.lua .

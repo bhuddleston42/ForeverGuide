@@ -47,7 +47,7 @@ local function search(query, token, deadline)
         C_Timer.After(0.5, function() watchArrival(token, label) end)
     end
     local destination, reason, selecting = ns.RouteToNearest(locations, query, ready, function() return serial == token end)
-    if selecting then report("Comparing travel to known " .. query .. " locations outside your continent...")
+    if selecting then report("Comparing routes to known " .. query .. " locations...")
     else ready(destination, reason) end
 end
 
@@ -81,10 +81,12 @@ local function handle(input)
     local engine = query:lower():match("^routing%s*(.*)$")
     if (query:lower() == "routing" or query:lower():match("^routing%s+")) and ns.RoutingCommand then
         serial = serial + 1
+        if ns.CancelWalkComparison then ns.CancelWalkComparison() end
         ns.RoutingCommand(engine)
         return
     end
     serial = serial + 1
+    if ns.CancelWalkComparison then ns.CancelWalkComparison() end
     if query:lower() == "cancel" then
         report(ns.CancelSearchRoute() and "Search detour cleared." or "No active search detour.")
         return

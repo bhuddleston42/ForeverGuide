@@ -16,6 +16,10 @@ local function normalized(text)
     return (text:lower():gsub(":", " "):gsub("%s+", " "):match("^%s*(.-)%s*$"))
 end
 
+function ns.IsFlightMasterSearch(query)
+    return serviceFlags[normalized(query)] == "FLIGHT_MASTER"
+end
+
 local professionTitles = {
     alchemy={"alchemist","alchemy"}, blacksmithing={"blacksmith","blacksmithing"},
     leatherworking={"leatherworker","leatherworking"}, tailoring={"tailor","tailoring"},

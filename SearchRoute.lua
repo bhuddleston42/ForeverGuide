@@ -212,6 +212,58 @@ local function overseasService(services, here, query, api, useZygor, ready, curr
     return nil, nil, true
 end
 
+local cancelWalk
+function ns.CancelWalkComparison()
+    if cancelWalk then cancelWalk(); cancelWalk = nil end
+end
+
+-- Taxi access is a walk to the departure NPC. Compare nearby walks first,
+-- then consider any remaining NPC whose straight-line distance could beat them.
+local function nearestFlightMaster(locations, here, api, useZygor, ready, current, fallback)
+    local candidates = {}
+    for _, location in ipairs(locations) do
+        if valid(location) then
+            local distance, yards = distanceSquared(here, location)
+            if distance and yards then
+                candidates[#candidates + 1] = {location = location, distance = distance}
+            end
+        end
+    end
+    if #candidates < 2 then return navigate(fallback, nil, api, useZygor) end
+    table.sort(candidates, function(a, b)
+        if a.distance == b.distance then return precedes(a.location, b.location) end
+        return a.distance < b.distance
+    end)
+    local index, best, bestCost = 1, nil, math.huge
+    local function compare()
+        if not current() or useZygor ~= (ns.RoutingProvider and ns.RoutingProvider() == "zygor" or false) then return end
+        local candidate = candidates[index]
+        if not candidate or candidate.distance > bestCost * bestCost then
+            ready(navigate(best or fallback, nil, api, useZygor))
+            return
+        end
+        index = index + 1
+        local location = candidate.location
+        local function finish(costs)
+            cancelWalk = nil
+            if not current() then return end
+            local cost = costs and costs[1]
+            if number(cost) and cost >= 0 and (cost < bestCost or (cost == bestCost and precedes(location, best))) then
+                best, bestCost = location, cost
+            end
+            C_Timer.After(0, compare)
+        end
+        local cancel, reason = api.EstimateWalks(OWNER, here, {location}, finish)
+        cancelWalk = cancel
+        if not cancel then
+            if reason == "invalid" then C_Timer.After(0, compare)
+            else ready(navigate(best or fallback, nil, api, useZygor)) end
+        end
+    end
+    compare()
+    return nil, nil, true
+end
+
 function ns.RouteToNearest(locations, query, ready, current)
     query = query or "this search"
     local api = ShortestPathForever and ShortestPathForever.API
@@ -225,6 +277,10 @@ function ns.RouteToNearest(locations, query, ready, current)
         return overseasService(services, here, query, api, useZygor, ready, current)
     end
     if not best then return nil, "No known location for " .. query .. " on your current map or continent." end
+    if not overseas and here.x and ready and current and api and type(api.EstimateWalks) == "function"
+        and ns.IsFlightMasterSearch and ns.IsFlightMasterSearch(query) then
+        return nearestFlightMaster(locations, here, api, useZygor, ready, current, best)
+    end
     return navigate(best, overseas, api, useZygor)
 end
 
