@@ -62,6 +62,7 @@ function G.Read()
     local guidance,why=G.api.Guidance()
     G.snapshot=G.Model.Snapshot(journey,guidance,reason or why)
     G.snapshot.step, G.snapshot.target, G.snapshot.wholeStep = G.RoutedStep(journey)
+    if G.snapshot.owner=="Guide Steward" and G.snapshot.step then G.snapshot.owner="RestedXP" end
     local route = G.snapshot
     if route.state == "arrived" and route.owner == "RestedXP" and route.target then
         -- SPF also reports "paused" when a journey has no active guidance.
@@ -80,7 +81,12 @@ function G.Read()
     if following then
         G.snapshot = {state="none"}
     end
-    HideRXPArrow(not zygor or following or journey~=nil)
+    if G.RoutingProvider()=="rxp" and not journey then
+        G.snapshot={state="none"}
+        HideRXPArrow(false)
+    else
+        HideRXPArrow(not zygor or following or journey~=nil)
+    end
     G.Render(G.snapshot)
     G.RefreshGuideView()
 end
@@ -110,7 +116,7 @@ function G.Start()
         subscribed=true
     end
     local journey,reason=api.Journey()
-    if not journey and reason~="loading" and G.db.provider~="zygor" and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
+    if not journey and reason~="loading" and (not G.db.provider or G.db.provider=="spf") and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
     G.Read()
 end
 
@@ -127,6 +133,10 @@ local function Stop()
 end
 
 local options, themeCheckbox, themeChoices
+local providerNames={spf="SPF",zygor="Zygor",rxp="RestedXP"}
+function G.RefreshProviderLabel()
+    if options then options.TitleText:SetText("Guide Steward · "..providerNames[G.RoutingProvider()]) end
+end
 local function RefreshThemeOptions()
     themeCheckbox:SetChecked(G.db.theme)
     for mode, choice in pairs(themeChoices) do
@@ -138,13 +148,12 @@ local function Options()
     if not options then
         options=CreateFrame("Frame","ForeverGuideOptions",UIParent,"BasicFrameTemplateWithInset")
         options:SetSize(350,518);options:SetPoint("CENTER");options:SetFrameStrata("DIALOG")
-        options.TitleText:SetText("Guide Steward")
         local function Button(label,y,fn)
             local b=CreateFrame("Button",nil,options,"UIPanelButtonTemplate")
             b:SetSize(300,26);b:SetPoint("TOP",0,y);b:SetText(label);b:SetScript("OnClick",fn)
         end
         Button("Move displays",-40,function() G.Command("move"); options:Hide() end)
-        Button("Resume RestedXP navigation",-76,function() G.Command("resume") end)
+        Button("Use RestedXP arrow",-76,function() G.Command("resume") end)
         Button("Toggle yards / metres",-112,function() G.db.metres=not G.db.metres;G.Read() end)
         themeCheckbox=CreateFrame("CheckButton","ForeverGuideThemeCheckbox",options,"UICheckButtonTemplate")
         themeCheckbox:SetPoint("TOPLEFT",25,-148)
@@ -177,8 +186,8 @@ local function Options()
         Button("Print navigation status",-256,function() G.Command("status") end)
         Button("Toggle compact guide instructions",-292,function() G.Command("compact") end)
         Button("Show RXP window",-328,function() G.Command("guide") end)
-        Button("Route with SPF (clears route)",-364,function() G.RoutingCommand("spf") end)
-        Button("Route with Zygor (clears route)",-400,function() G.RoutingCommand("zygor") end)
+        Button("Follow guide with SPF",-364,function() G.RoutingCommand("spf") end)
+        Button("Follow guide with Zygor",-400,function() G.RoutingCommand("zygor") end)
         local label=options:CreateFontString(nil,"ARTWORK","GameFontNormal")
         label:SetPoint("TOPLEFT",26,-441)
         local slider=CreateFrame("Slider",nil,options,"OptionsSliderTemplate")
@@ -210,6 +219,7 @@ local function Options()
         reset:SetScript("OnClick",function() G.SetSearchRadius(3) G.RefreshSearchRadius() end)
         options.radiusSlider,options.radiusReset=slider,reset
     end
+    G.RefreshProviderLabel()
     RefreshThemeOptions()
     G.RefreshSearchRadius()
     options:Show()
@@ -237,8 +247,7 @@ function G.Command(message)
         G.RefreshGuideView()
     elseif cmd=="reset" then G.ResetPositions()
     elseif cmd=="resume" then
-        if G.RoutingProvider()=="zygor" then return G.RoutingCommand("resume") end
-        if G.api.ResumeRestedXP and G.api.ResumeRestedXP() then G.Print("Following RestedXP.") else G.Print("RestedXP has no navigation target ready.") end
+        return G.RoutingCommand("resume")
     else Options() end
 end
 SLASH_FOREVERGUIDE1="/fguide"

@@ -8,6 +8,7 @@ local owned, targetKey, detour, ended, paused
 local changing, queued, waitingCombat, borrowed, quitting
 local startupGeneration = 0
 local pendingDisable
+local spfKey
 local hooked = setmetatable({}, { __mode = "k" })
 local refresh, schedule
 
@@ -91,17 +92,13 @@ end
 
 local function clearEngines()
     local api = ShortestPathForever and ShortestPathForever.API
-    local journey = api and api.Journey and api.Journey()
-    if journey and journey.owner and api.Cancel then api.Cancel(journey.owner) end
-    local z = zygor()
-    local p = z and z.Pointer
-    if p and p.ClearWaypoints and p.ClearSet and p.HideArrow then
-        if z.LibRover and z.LibRover.Abort then z.LibRover:Abort("Daylight routing changed", "quiet") end
-        p:ClearWaypoints("manual")
-        p:ClearWaypoints("way")
-        p:ClearSet("route")
-        p:HideArrow()
+    if api and api.Cancel then
+        for _, owner in ipairs({"Guide Steward","Shortest Path Forever Broker","RestedXP","DaylightUI SPF Guide","Daylight Guide Search"}) do
+            api.Cancel(owner)
+        end
     end
+    removeOwned()
+    spfKey = nil
     owned, targetKey, detour, ended, paused = nil, nil, nil, nil, nil
 end
 
@@ -155,6 +152,50 @@ local function start(destination, key)
     return true
 end
 
+local function startSPF(api, destination, key)
+    if api and api.Navigate and api.Navigate("Guide Steward", destination.map, destination.x, destination.y, destination.title) then
+        spfKey = key
+        return true
+    end
+end
+
+function ns.RouteToCurrentStep()
+    if InCombatLockdown() or dead() then return report("Route to the guide step when alive and out of combat.") end
+    local destination, key = guideTarget()
+    if not destination then return report("The current RestedXP step has no active waypoint.") end
+    if mode == "rxp" then
+        local ok, problem = ns.SetRoutingProvider(module and module.db.travelProvider or "spf")
+        if not ok then return report(problem) end
+    end
+    if mode == "zygor" then
+        local ok, problem = start(destination, key)
+        if not ok then return report(problem) end
+        paused, detour, ended = nil, nil, nil
+    elseif not startSPF(ShortestPathForever and ShortestPathForever.API, destination, key) then
+        report("Shortest Path Forever could not start a route to this step.")
+    end
+end
+
+-- In Daylight's native guide layout neither SPF follower owns the RXP step.
+-- Use its published waypoint while preserving player-initiated detours.
+local function followDaylightStep()
+    if not (ns.daylight and module and module.enabled and ns.db and ns.db.enabled
+        and DaylightUI_SPFCharDB and DaylightUI_SPFCharDB.rxpPaused
+        and ShortestPathForeverDB and ShortestPathForeverDB.restedxp == false) then return end
+    local api = ShortestPathForever and ShortestPathForever.API
+    if not (api and api.Journey and api.Navigate and api.Cancel) then return end
+    local journey, reason = api.Journey()
+    if reason == "loading" then return end
+    if journey and journey.owner ~= "Guide Steward" then spfKey = nil; return end
+    local destination, key = guideTarget()
+    if destination then
+        if key ~= spfKey then startSPF(api, destination, key) end
+    elseif not (RXP and RXP.updateMap) then
+        if journey then api.Cancel("Guide Steward") end
+        spfKey = nil
+    end
+end
+
 local function hook(object, name, fn)
     if not object or type(object[name]) ~= "function" then return end
     local methods = hooked[object]
@@ -184,12 +225,17 @@ local function installHooks()
     local api = ShortestPathForever and ShortestPathForever.API
     if api and api.Subscribe and not hooked[api] then
         hooked[api] = {}
-        api.Subscribe(function()
+        api.Subscribe(function(changes)
+            if mode == "spf" and ns.daylight and not changing and changes and
+                (changes.ended or changes.started or changes.changed) then schedule() end
             if mode ~= "zygor" or changing or quitting then return end
             local journey = api.Journey and api.Journey()
-            if journey and journey.owner then
-                paused, detour, ended = true, nil, "replaced"
+            if journey then
+                paused, detour, ended = true, nil, "spf"
                 if InCombatLockdown() then waitingCombat = true else removeOwned() end
+            elseif paused and ended == "spf" then
+                paused, ended, targetKey = nil, nil, nil
+                schedule()
             end
         end)
     end
@@ -205,13 +251,21 @@ refresh = function()
         if module and module.db then module.db.provider = saved end
         return
     end
-    if mode ~= "zygor" then return end
     if InCombatLockdown() then waitingCombat = true; return end
     waitingCombat = nil
+    if mode == "spf" then followDaylightStep(); return end
+    if mode ~= "zygor" then return end
     local p = available()
     if not p then removeOwned(); return end
     borrow()
     if dead() then removeOwned(); targetKey = nil; return end
+    local api = ShortestPathForever and ShortestPathForever.API
+    if api and api.Journey and api.Journey() then
+        paused, ended = true, "spf"
+        removeOwned()
+        return
+    end
+    if paused and ended == "replaced" and not p.DestinationWaypoint then paused, targetKey = nil, nil end
     if paused then removeOwned(); return end
     if detour then return end
     local destination, key = guideTarget()
@@ -259,7 +313,7 @@ end
 
 function ns.SetRoutingProvider(value)
     if ns.standalone and not module then return nil, "Enable Guide Steward first." end
-    if value ~= "spf" and value ~= "zygor" then return nil, "Choose spf or zygor." end
+    if value ~= "spf" and value ~= "zygor" and value ~= "rxp" then return nil, "Choose RestedXP, SPF or Zygor." end
     if InCombatLockdown() then return nil, "Change routing engines after combat." end
     if value == "zygor" and dead() then return nil, "Select Zygor routing when alive." end
     if value == "zygor" then
@@ -267,12 +321,20 @@ function ns.SetRoutingProvider(value)
         if not p then return nil, problem end
     end
     changing = true
-    clearEngines()
     restore(false)
+    if value ~= "spf" then borrow() end
+    if value == "rxp" and ns.daylight and DaylightUI_SPFCharDB and not DaylightUI_SPFCharDB.rxpPaused
+        and SlashCmdList.DAYLIGHTUISPF then SlashCmdList.DAYLIGHTUISPF("pause") end
+    clearEngines()
     mode = value
-    if module and module.db then module.db.provider = value end
-    if value == "zygor" then borrow() end
+    if module and module.db then
+        module.db.provider = value
+        if value ~= "rxp" then module.db.travelProvider = value end
+    end
     changing = nil
+    local ui = DaylightUI and DaylightUI.API
+    if ns.daylight and ui and ui.IsOptionsShown and ui.IsOptionsShown() and ui.RefreshOptions then ui.RefreshOptions() end
+    if ns.RefreshProviderLabel then ns.RefreshProviderLabel() end
     if ns.standalone and value == "spf" then
         local api = ShortestPathForever and ShortestPathForever.API
         if api and api.ResumeRestedXP then api.ResumeRestedXP() end
@@ -284,7 +346,11 @@ end
 local function loadSaved(self, generation, tries)
     if generation ~= startupGeneration or quitting or not self.enabled then return end
     local wanted = self.db.provider
-    if wanted ~= "zygor" and mode ~= "zygor" then return end
+    if wanted == mode then schedule(); return end
+    if InCombatLockdown() then
+        C_Timer.After(1, function() loadSaved(self, generation, tries) end)
+        return
+    end
     local p = wanted == "zygor" and available()
     if wanted == "zygor" and not p and tries < 30 then
         C_Timer.After(1, function() loadSaved(self, generation, tries + 1) end)
@@ -301,16 +367,14 @@ ns.LoadRouting = loadSaved
 function ns.RoutingCommand(value)
     value = (value or ""):lower():match("^%s*(.-)%s*$")
     if value == "" or value == "status" then
-        report("Routing: " .. (mode == "zygor" and "Zygor" or "Shortest Path Forever")
+        report("Routing: " .. (mode == "rxp" and "RestedXP arrow" or mode == "zygor" and "Zygor" or "Shortest Path Forever")
             .. (paused and " (guide routing paused; /fd routing resume)." or "."))
     elseif value == "resume" then
-        if mode ~= "zygor" then report("Zygor routing is not selected."); return end
-        if InCombatLockdown() then report("Resume guide routing after combat."); return end
-        paused, detour, ended, targetKey = nil, nil, nil, nil
-        schedule()
+        local ok, problem = ns.SetRoutingProvider("rxp")
+        if not ok then report(problem) end
     else
         local ok, problem = ns.SetRoutingProvider(value)
-        report(ok and ("Routing: " .. (value == "zygor" and "Zygor" or "Shortest Path Forever") .. ". Previous route cleared.") or problem)
+        report(ok and ("Guide arrow: " .. (value == "rxp" and "RestedXP" or value == "zygor" and "Zygor" or "Shortest Path Forever")) or problem)
     end
 end
 
@@ -366,15 +430,14 @@ local function registerOptions()
         plugin = ADDON, label = "Guide routing", defaults = { provider = "spf" },
         options = { pages = { { id = "main", label = "Guide routing", groups = {
             { label = "Travel", items = {
-                { type = "dropdown", key = "provider", label = "Routing engine",
-                    values = { spf = "Shortest Path Forever", zygor = "Zygor" },
-                    desc = "Switching clears the current route. Zygor requires its viewer and travel pathfinding. RestedXP keeps your guide instructions." },
+                { type = "dropdown", key = "provider", label = "Guide arrow",
+                    values = { rxp = "RestedXP", spf = "SPF", zygor = "Zygor" },
+                    desc = "RestedXP points directly to the step. Shortest Path Forever (SPF) and Zygor plan travel as your guide advances." },
                 { type = "slider", label = "Search arrival distance (yards)", min = 1, max = 50, step = 1,
                     desc = "How close this character gets before /fd ends a search. Ordinary guide routes are unchanged.",
                     get = function() return ns.SearchRadius and ns.SearchRadius() or 3 end,
                     set = function(value) return ns.SetSearchRadius(value) end,
                     default = function() return 3 end },
-                { type = "button", label = "Resume RestedXP routing", func = function() ns.RoutingCommand("resume") end },
             } },
         } } } },
         OnEnable = function(self)
@@ -385,7 +448,10 @@ local function registerOptions()
         end,
         OnDisable = function(self)
             startupGeneration = startupGeneration + 1
-            if mode == "zygor" then
+            local api = ShortestPathForever and ShortestPathForever.API
+            if spfKey and api and api.Cancel then api.Cancel("Guide Steward") end
+            spfKey = nil
+            if mode ~= "spf" then
                 if InCombatLockdown() then pendingDisable, waitingCombat = true, true; return end
                 local saved = self.db.provider
                 ns.SetRoutingProvider("spf")

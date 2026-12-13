@@ -15,6 +15,7 @@ function G.RefreshDaylight()
         if api.Guidance then point,reason=api.Guidance() end
         G.snapshot=G.Model.Snapshot(journey,point,reason)
         G.snapshot.step,G.snapshot.target,G.snapshot.wholeStep=G.RoutedStep(journey)
+        if G.snapshot.owner=="Guide Steward" and G.snapshot.step then G.snapshot.owner="RestedXP" end
     else
         G.snapshot={state="none"}
     end
@@ -27,11 +28,10 @@ function G.Command(input)
     if cmd=="routing" or cmd=="find" then
         return SlashCmdList.DAYLIGHTGUIDEFIND(cmd=="find" and input:gsub("^%s*%S+%s*","") or input)
     elseif cmd=="resume" then
-        if G.RoutingProvider()=="zygor" then return G.RoutingCommand("resume") end
-        G.CancelSearchRoute()
-        local api=ShortestPathForever and ShortestPathForever.API
-        if api and api.ResumeRestedXP then return api.ResumeRestedXP() end
-    elseif cmd=="guide" then return G.ShowNativeGuide()
+        return G.RoutingCommand("resume")
+    elseif cmd=="guide" then
+        if not G.ShowNativeGuide() then print("Guide Steward: The RestedXP window is not ready yet.") end
+        return
     elseif cmd=="compact" or cmd=="move" or cmd=="prompt" then
         if not G.views.guide then G.CreateCompact() end
         if cmd=="compact" then G.db.compactGuide=not G.db.compactGuide;G.moving=false

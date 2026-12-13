@@ -1,3 +1,8 @@
+## 0.5.3
+
+- Left-click the guide broker to show RestedXP. Shift-click hands the arrow back to RestedXP. Ctrl-click routes to the current guide step with your selected travel engine.
+- Choose RestedXP directly in routing settings. Open the guide even when its step list was hidden, and clear the active search detour when resuming guide navigation.
+
 ## 0.5.2
 
 - Finding a flight master compares walking distances when Shortest Path Forever has walking data for the area.

@@ -79,7 +79,8 @@ local function ShowTooltip(tooltip)
     tooltip:AddLine(" ")
     tooltip:AddLine("Left-click opens RestedXP", .85, .85, .85)
     tooltip:AddLine("Right-click opens Guide Steward settings", .85, .85, .85)
-    tooltip:AddLine("Shift-left-click resumes RestedXP navigation", .85, .85, .85)
+    tooltip:AddLine("Shift-left-click uses the RestedXP arrow", .85, .85, .85)
+    tooltip:AddLine("Ctrl-left-click routes to the current step", .85, .85, .85)
 end
 
 function Guide.RegisterBroker()
@@ -92,7 +93,13 @@ function Guide.RegisterBroker()
         OnTooltipShow = ShowTooltip,
         OnClick = function(_, button)
             if button == "LeftButton" then
-                Guide.Command(IsShiftKeyDown() and "resume" or "guide")
+                if IsShiftKeyDown() then
+                    Guide.Command("resume")
+                elseif IsControlKeyDown() then
+                    Guide.RouteToCurrentStep()
+                else
+                    Guide.Command("guide")
+                end
             elseif button == "RightButton" then
                 Guide.Command("options")
             end

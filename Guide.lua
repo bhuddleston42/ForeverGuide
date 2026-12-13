@@ -25,7 +25,7 @@ local function MatchesGoal(target, goal)
 end
 
 function G.RoutedStep(journey)
-    if not journey or journey.owner ~= "RestedXP" or not journey.goal then return end
+    if not journey or (journey.owner ~= "RestedXP" and journey.owner ~= "Guide Steward") or not journey.goal then return end
     local rxp = G.GetRXP()
     local guide = rxp and rxp.currentGuide
     local goal = G.Model.World(journey.goal)
@@ -113,15 +113,28 @@ function G.ShowNativeGuide()
     local rxp = G.GetRXP()
     local profile = rxp and rxp.settings and rxp.settings.profile
     local frame = rxp and (rxp.RXPFrame or _G.RXPFrame)
-    if not (frame and profile) then return false end
+    if not profile then return false end
+    local v2 = rxp.v2
+    local modern = v2 and (v2.IsEnabled and v2:IsEnabled() or not v2.IsEnabled and profile.enableV2Interface)
+    if not modern and not frame then return false end
     if profile.showEnabled == false then
         -- Re-enable RXP through its own toggle so its other windows refresh.
         if not rxp.settings.ToggleActive then return false end
         rxp.settings.ToggleActive()
     end
     profile.hideGuideWindow = false
-    if not profile.enableV2Interface then frame:Show() end
-    local events = rxp.v2 and rxp.v2.events
+    if rxp.settings.SetStepListShown and rxp.settings.IsStepListShown and not rxp.settings:IsStepListShown() then
+        rxp.settings:SetStepListShown(true)
+    end
+    if modern and v2.UpdateGuideWindow then
+        v2:UpdateGuideWindow(true)
+        local window = v2.GetGuideWindow and v2:GetGuideWindow()
+        if window and window.frame and window.frame.Raise then window.frame:Raise() end
+    elseif not modern then
+        frame:Show()
+        if frame.Raise then frame:Raise() end
+    end
+    local events = v2 and v2.events
     if events and events.Trigger then
         events:Trigger("GuideWindowRefresh", "visibility", true)
     end
