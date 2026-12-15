@@ -109,13 +109,39 @@ function G.ReadGuide()
     return lines
 end
 
+local function UsesV2(v2, profile)
+    return v2 and (v2.IsEnabled and v2:IsEnabled() or not v2.IsEnabled and profile.enableV2Interface)
+end
+
+-- RXP clears all points before trying saved anchors under pcall. If the
+-- previous UI supplied that anchor, the guide (and its attached steps)
+-- can be shown but have no position. Leave valid docks and visibility alone.
+local function RecoverAnchor(frame, steps)
+    if G.daylight or not frame or not frame.GetNumPoints or frame:GetNumPoints() ~= 0 then return end
+    frame:SetPoint("LEFT", UIParent, "LEFT", 0, 35)
+    if steps and steps.ScrollToActive then steps:ScrollToActive() end
+end
+
+function G.RecoverGuideAnchor()
+    local rxp = G.GetRXP()
+    local profile = rxp and rxp.settings and rxp.settings.profile
+    if not profile then return end
+    local v2 = rxp.v2
+    if UsesV2(v2, profile) then
+        local window = v2.state and v2.state.guideWindow
+        if window then RecoverAnchor(window.frame, window.guideSteps) end
+    else
+        RecoverAnchor(rxp.RXPFrame or _G.RXPFrame)
+    end
+end
+
 function G.ShowNativeGuide()
     local rxp = G.GetRXP()
     local profile = rxp and rxp.settings and rxp.settings.profile
     local frame = rxp and (rxp.RXPFrame or _G.RXPFrame)
     if not profile then return false end
     local v2 = rxp.v2
-    local modern = v2 and (v2.IsEnabled and v2:IsEnabled() or not v2.IsEnabled and profile.enableV2Interface)
+    local modern = UsesV2(v2, profile)
     if not modern and not frame then return false end
     if profile.showEnabled == false then
         -- Re-enable RXP through its own toggle so its other windows refresh.
@@ -123,12 +149,21 @@ function G.ShowNativeGuide()
         rxp.settings.ToggleActive()
     end
     profile.hideGuideWindow = false
+    local window = modern and v2.GetGuideWindow and v2:GetGuideWindow()
+    if window then RecoverAnchor(window.frame) elseif not modern then RecoverAnchor(frame) end
+    local expanded = false
     if rxp.settings.SetStepListShown and rxp.settings.IsStepListShown and not rxp.settings:IsStepListShown() then
         rxp.settings:SetStepListShown(true)
+        expanded = rxp.settings:IsStepListShown()
     end
     if modern and v2.UpdateGuideWindow then
-        v2:UpdateGuideWindow(true)
-        local window = v2.GetGuideWindow and v2:GetGuideWindow()
+        -- SetStepListShown already rebuilds the entire V2 list on expansion.
+        local steps = window and window.guideSteps
+        if expanded and steps and steps.ScrollToActive then
+            steps:ScrollToActive()
+        else
+            v2:UpdateGuideWindow(true)
+        end
         if window and window.frame and window.frame.Raise then window.frame:Raise() end
     elseif not modern then
         frame:Show()

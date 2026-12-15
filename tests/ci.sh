@@ -14,3 +14,4 @@ lua5.1 tests/flight-master.lua .
 lua5.1 tests/transport-arrow.lua .
 lua5.1 tests/handoff.lua .
 lua5.1 tests/quest-npcs.lua .
+lua5.1 tests/journey-menu.lua .

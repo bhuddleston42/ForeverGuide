@@ -49,6 +49,61 @@ local function UpdateText()
     return "Guide Steward"
 end
 
+local function CurrentJourney()
+    local api = ShortestPathForever and ShortestPathForever.API
+    if api and api.Journey then return api.Journey() end
+end
+
+local function ShowMap()
+    local journey = CurrentJourney()
+    local map = journey and journey.goal and journey.goal.map
+    if InCombatLockdown() then return print("Guide Steward: Open the map after combat.") end
+    if ForeverCore and ForeverCore.OpenMap and ForeverCore.OpenMap(map) then return end
+    if C_Map and C_Map.OpenWorldMap then C_Map.OpenWorldMap(map) end
+end
+
+local function JourneyMenu(frame)
+    local open = ForeverCore and ForeverCore.ContextMenu or MenuUtil and MenuUtil.CreateContextMenu
+    if not open then return print("Guide Steward: Enable ForeverCore for the journey menu.") end
+    local journey = CurrentJourney()
+    local goal = journey and journey.goal
+    local owner, map, x, y = journey and journey.owner, goal and goal.map, goal and goal.x, goal and goal.y
+    local function handler(action)
+        local button = _G["ShortestPathForever"..action.."Button"]
+        return button and button:GetScript("OnClick")
+    end
+    open(frame, function(_, menu)
+        menu:CreateTitle(goal and goal.title or "Shortest Path Forever")
+        menu:CreateButton("Show on world map", ShowMap)
+        local function add(label, action)
+            local fn = handler(action)
+            if fn then menu:CreateButton(label, function() fn() end) end
+        end
+        add("Route to my map pin", "TravelToPin")
+        add("Route to my tracked quest", "TravelToTrackedQuest")
+        menu:CreateButton("Route to current RestedXP step", function() Guide.RouteToCurrentStep() end)
+        local command = SlashCmdList.SHORTESTPATHFOREVER
+        if command then
+            menu:CreateButton("Journey stops", function() command("stops") end)
+            menu:CreateButton("Shortest Path Forever settings", function() command("") end)
+        end
+        local clear = handler("ClearJourney")
+        if clear and goal and not UnitIsGhost("player") then
+            menu:CreateDivider()
+            menu:CreateButton("Clear journey", function()
+                local current = CurrentJourney()
+                local target = current and current.goal
+                if target and current.owner == owner and target.map == map and target.x == x
+                    and target.y == y and not UnitIsGhost("player") then
+                    clear()
+                else
+                    print("Guide Steward: The journey changed. Open the menu again.")
+                end
+            end)
+        end
+    end)
+end
+
 local function ShowTooltip(tooltip)
     tooltip:AddLine(name, Guide.Accent())
     if not Guide.db.enabled then
@@ -81,27 +136,31 @@ local function ShowTooltip(tooltip)
     tooltip:AddLine("Right-click opens Guide Steward settings", .85, .85, .85)
     tooltip:AddLine("Shift-left-click uses the RestedXP arrow", .85, .85, .85)
     tooltip:AddLine("Ctrl-left-click routes to the current step", .85, .85, .85)
+    tooltip:AddLine("Alt-left-click shows the destination map", .85, .85, .85)
+    tooltip:AddLine("Shift-right-click opens the journey menu", .85, .85, .85)
 end
 
 function Guide.RegisterBroker()
     if broker then return end
-    broker = LDB:NewDataObject("Forever Guide", { -- Preserve existing broker positions.
+    broker = LDB:NewDataObject(name, {
         type = "data source",
         label = name,
         icon = "Interface\\Icons\\INV_Misc_Map_01",
         text = UpdateText(),
         OnTooltipShow = ShowTooltip,
-        OnClick = function(_, button)
+        OnClick = function(frame, button)
             if button == "LeftButton" then
                 if IsShiftKeyDown() then
                     Guide.Command("resume")
                 elseif IsControlKeyDown() then
                     Guide.RouteToCurrentStep()
+                elseif IsAltKeyDown() then
+                    ShowMap()
                 else
                     Guide.Command("guide")
                 end
             elseif button == "RightButton" then
-                Guide.Command("options")
+                if IsShiftKeyDown() then JourneyMenu(frame) else Guide.Command("options") end
             end
         end,
     })

@@ -2,7 +2,7 @@ local adapter = select(2, ...)
 if adapter and (adapter.skip or adapter.daylight) then return end
 local ADDON, G = ...
 _G.ForeverGuide = G
-G.version=G.version or "0.5.1"
+G.version=G.version or "0.6.0"
 local watcher=CreateFrame("Frame")
 local elapsed,readElapsed=0,0
 local setup,subscribed=false,false
@@ -102,6 +102,7 @@ function G.Start()
     if type(api)~="table" or type(api.Journey)~="function" or type(api.Guidance)~="function" then return end
     G.api=api
     if not G.PrepareRXP() then return end
+    G.RecoverGuideAnchor()
     if not G.ConfigureSPF() then return end
     if not G.views.navigation then G.CreateViews() end
     if G.db.theme then
@@ -282,6 +283,7 @@ watcher:SetScript("OnEvent",function(_,event,name)
         G.RestoreSPF()
     elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
         G.Start()
+        if setup and event=="PLAYER_ENTERING_WORLD" then G.RecoverGuideAnchor() end
         if setup then G.Read() end
         if event=="PLAYER_REGEN_ENABLED" then G.RefreshNativeWindowLayout() end
     end

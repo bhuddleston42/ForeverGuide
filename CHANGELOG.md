@@ -1,3 +1,7 @@
+## 0.6.0
+
+- Shift-right-click Guide Steward for journey controls or Alt-left-click for the destination map. Restore RestedXP windows that lost their anchor. Recognize the renamed Daylight SPF plugin.
+
 ## 0.5.3
 
 - Left-click the guide broker to show RestedXP. Shift-click hands the arrow back to RestedXP. Ctrl-click routes to the current guide step with your selected travel engine.

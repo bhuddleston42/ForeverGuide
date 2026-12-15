@@ -23,6 +23,7 @@ Thank you to Logonz for the database code and to the Questie data contributors w
 ## While playing
 
 - Use `/gv` for settings, `/gv guide` for RestedXP and `/gv compact` to toggle step text. Left-click the Guide Steward broker to open RestedXP, Shift-click to return the arrow to RestedXP, Ctrl-click to route to the current step, or right-click for settings.
+- Alt-left-click opens the destination map. Shift-right-click opens journey controls for map pins, tracked quests, the current guide step, stops and SPF settings. With an active journey you can also clear it. Keep Shortest Path Forever enabled. The separate SPF broker is optional.
 - Find a friendly quest giver or turn-in NPC by name with `/fd Sergra Darkthorn`.
 - Try `/fd mailbox` or `/fd mage trainer`. When there is no local match, Guide Steward compares known overseas services using SPF travel estimates. Use `/fd cancel` to cancel the detour.
 - Check `/fd routing status` or choose `/fd routing zygor` with Zygor's arrow and pathfinding enabled. Zygor supplies its own arrow and transport controls. Switch back with `/fd routing spf`. Switching clears the current route. Use `/gv resume` after manual navigation.
@@ -30,11 +31,13 @@ Thank you to Logonz for the database code and to the Questie data contributors w
 
 ## What's a broker?
 
-A broker is a small icon or live readout from an addon. Choose **Forever Guide** to open RestedXP with a left-click or Guide Steward settings with a right-click.
+A broker is a small icon or live readout from an addon. Choose **Guide Steward** to open RestedXP with a left-click or Guide Steward settings with a right-click.
+
+Broker Steward brings your existing position over automatically. If a slot in another display is empty after updating, select the new name above.
 
 - **Ellesmere UI** — In Data Bars, add a **Broker Plugin** block and choose the source.
 - **Daylight** — Pick the broker for a **Data Texts** slot in the Info Panel.
-- **Standalone bars** — Try the new [Broker Warden](https://github.com/bhuddleston42/BrokerWarden), Titan Panel or Bazooka.
+- **Standalone bars** — Try [Broker Steward](https://github.com/bhuddleston42/BrokerWarden), Titan Panel or Bazooka.
 
 [Source code](https://github.com/bhuddleston42/ForeverGuide) · [Report an issue](https://github.com/bhuddleston42/ForeverGuide/issues)
 
