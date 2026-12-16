@@ -430,6 +430,7 @@ local function registerOptions()
         plugin = ADDON, label = "Guide routing", defaults = { provider = "spf" },
         options = { pages = { { id = "main", label = "Guide routing", groups = {
             { label = "Travel", items = {
+                { type = "button", label = "Guide Steward", text = "Profiles", func = function() if ns.ShowProfiles then ns.ShowProfiles() end end },
                 { type = "dropdown", key = "provider", label = "Guide arrow",
                     values = { rxp = "RestedXP", spf = "SPF", zygor = "Zygor" },
                     desc = "RestedXP points directly to the step. Shortest Path Forever (SPF) and Zygor plan travel as your guide advances." },

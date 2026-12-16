@@ -219,6 +219,14 @@ local function Options()
         reset:SetText("Reset")
         reset:SetScript("OnClick",function() G.SetSearchRadius(3) G.RefreshSearchRadius() end)
         options.radiusSlider,options.radiusReset=slider,reset
+        if G.ShowProfiles then
+            options:SetHeight(556)
+            Button("Profiles",-511,G.ShowProfiles)
+            G.RefreshProfileOptions=function()
+                RefreshThemeOptions()
+                G.RefreshSearchRadius()
+            end
+        end
     end
     G.RefreshProviderLabel()
     RefreshThemeOptions()

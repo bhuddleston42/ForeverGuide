@@ -221,6 +221,15 @@ function G.Move()
     for _,f in pairs(views) do f:EnableMouse(G.moving) end
     G.Render(G.snapshot);G.RefreshGuideView()
 end
+function G.ApplyProfilePositions()
+    if views.navigation then
+        Anchor(views.navigation,"navigation",NAV_TOP)
+        Anchor(views.prompt,"prompt",-220)
+        AnchorGuide(true)
+    elseif views.guide then
+        Anchor(views.guide,"guide",-122)
+    end
+end
 function G.ResetPositions()
     G.char.navigation,G.char.prompt,G.char.guide=nil,nil,nil
     Anchor(views.navigation,"navigation",NAV_TOP);Anchor(views.prompt,"prompt",-220);AnchorGuide(true)

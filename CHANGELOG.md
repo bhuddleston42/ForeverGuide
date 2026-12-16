@@ -1,3 +1,7 @@
+## 0.7.0
+
+- Save named profiles for appearance, window positions and search distance. Share future changes or copy settings once.
+
 ## 0.6.0
 
 - Shift-right-click Guide Steward for journey controls or Alt-left-click for the destination map. Restore RestedXP windows that lost their anchor. Recognize the renamed Daylight SPF plugin.

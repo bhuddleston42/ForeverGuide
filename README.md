@@ -4,6 +4,12 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 
 ![Guide step and direction arrow beside the minimap](https://media.forgecdn.net/attachments/2316/5/guide-steward-context-png.png)
 
+## Named settings profiles
+
+Open **Profiles** to save appearance, window positions and search distance. Each character starts with a separate profile. Choose a profile under **Current profile** to share future edits. **Copy from** replaces the active settings once. Use **Save as** first if you want a separate copy. Switching profiles takes effect in game.
+
+Appearance, positions and search distance transfer. Guide progress, active routes and the travel engine stay here.
+
 ## Choose your setup
 
 - **New installs** need [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Select your usual guide in RestedXP. No guides are bundled.
