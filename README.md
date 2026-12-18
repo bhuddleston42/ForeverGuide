@@ -6,7 +6,9 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 
 ## Embed Zygor in Daylight
 
-![Zygor docked above the Daylight quest list](https://raw.githubusercontent.com/bhuddleston42/ForeverGuide/main/assets/zygor-daylight.png)
+![Zygor between the Daylight minimap and quest list in Stormwind](https://raw.githubusercontent.com/bhuddleston42/ForeverGuide/main/assets/zygor-daylight.png)
+
+[View the guide and quest list up close](https://raw.githubusercontent.com/bhuddleston42/ForeverGuide/main/assets/zygor-daylight-detail.png)
 
 [**Zygor for Daylight**](https://github.com/bhuddleston42/ZygorForDaylight) is a separate addon that docks Zygor's interactive viewer in the Daylight quest tracker. It works on its own. With Daylight SPF and both addons installed, open **Guide Steward → Guide routing → Embedded guide** to switch the display without changing your travel arrow. Both controls share the Zygor for Daylight profile.
 
