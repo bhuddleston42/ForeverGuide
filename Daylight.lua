@@ -4,7 +4,7 @@ if G.skip or not G.daylight then return end
 -- Only the optional instruction text and broker need our shared view.
 local nextRead=0
 function G.RefreshDaylight()
-    if not G.db or not RXP then return end
+    if not G.db then return end
     local now=GetTime()
     if now<nextRead then return end
     nextRead=now+.4
@@ -30,6 +30,7 @@ function G.Command(input)
     elseif cmd=="resume" then
         return G.RoutingCommand("resume")
     elseif cmd=="guide" then
+        if ZygorForDaylight and ZygorForDaylight.Open and ZygorForDaylight.Open() then return end
         if not G.ShowNativeGuide() then print("Guide Steward: The RestedXP window is not ready yet.") end
         return
     elseif cmd=="compact" or cmd=="move" or cmd=="prompt" then
@@ -47,7 +48,7 @@ end
 local frame=CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent",function()
-    if type(BaruisaSPFArrivalDB)~="table" or not RXP then return end
+    if type(BaruisaSPFArrivalDB)~="table" then return end
     local db=BaruisaSPFArrivalDB
     db.steward=db.steward or {compactGuide=false}
     G.db,G.char=db.steward,db.steward

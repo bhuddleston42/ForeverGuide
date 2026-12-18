@@ -1,3 +1,7 @@
+## 0.8.0
+
+- Choose the embedded guide from Guide routing when Zygor for Daylight and Daylight SPF are installed. Switching the viewer leaves your travel arrow alone.
+
 ## 0.7.0
 
 - Save named profiles for appearance, window positions and search distance. Share future changes or copy settings once.

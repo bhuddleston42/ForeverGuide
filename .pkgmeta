@@ -12,7 +12,7 @@ ignore:
   - assets
   - .previews
 required-dependencies:
-  - restedxp-guide
   - shortest-path-forever
 optional-dependencies:
+  - restedxp-guide
   - daylight-spf

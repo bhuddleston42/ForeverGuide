@@ -132,7 +132,8 @@ local function ShowTooltip(tooltip)
         end
     end
     tooltip:AddLine(" ")
-    tooltip:AddLine("Left-click opens RestedXP", .85, .85, .85)
+    local action = ZygorForDaylight and ZygorForDaylight.ActionLabel and ZygorForDaylight.ActionLabel()
+    tooltip:AddLine(action or "Left-click opens RestedXP", .85, .85, .85)
     tooltip:AddLine("Right-click opens Guide Steward settings", .85, .85, .85)
     tooltip:AddLine("Shift-left-click uses the RestedXP arrow", .85, .85, .85)
     tooltip:AddLine("Ctrl-left-click routes to the current step", .85, .85, .85)

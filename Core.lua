@@ -186,7 +186,7 @@ local function Options()
         Button("Reset display positions",-220,function() G.ResetPositions() end)
         Button("Print navigation status",-256,function() G.Command("status") end)
         Button("Toggle compact guide instructions",-292,function() G.Command("compact") end)
-        Button("Show RXP window",-328,function() G.Command("guide") end)
+        Button(ZygorForDaylight and "Show guide window" or "Show RXP window",-328,function() G.Command("guide") end)
         Button("Follow guide with SPF",-364,function() G.RoutingCommand("spf") end)
         Button("Follow guide with Zygor",-400,function() G.RoutingCommand("zygor") end)
         local label=options:CreateFontString(nil,"ARTWORK","GameFontNormal")
@@ -222,6 +222,13 @@ local function Options()
         if G.ShowProfiles then
             options:SetHeight(556)
             Button("Profiles",-511,G.ShowProfiles)
+            if ZygorForDaylight and ZygorForDaylight.Option then
+                options:SetHeight(592)
+                Button("Embedded guide settings",-547,function()
+                    options:Hide()
+                    DaylightUI.API.OpenOptions("plugin:ZygorForDaylight")
+                end)
+            end
             G.RefreshProfileOptions=function()
                 RefreshThemeOptions()
                 G.RefreshSearchRadius()
@@ -250,6 +257,7 @@ function G.Command(message)
     if not setup then G.Print("Not active. Disable competing RXP skins, enable Guide Steward, then reload.");return end
     if cmd=="move" or cmd=="prompt" then G.Move()
     elseif cmd=="guide" then
+        if ZygorForDaylight and ZygorForDaylight.Open and ZygorForDaylight.Open() then return end
         if not G.ShowNativeGuide() then G.Print("The RestedXP window is not available yet.") end
     elseif cmd=="compact" then
         G.db.compactGuide=not G.db.compactGuide

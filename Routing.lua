@@ -425,7 +425,7 @@ local function registerOptions()
     if ns.standalone then return end
     if module or not (DaylightUI and DaylightUI.RegisterPlugin and DaylightUI.RegisterModule) then return end
     DaylightUI:RegisterPlugin(ADDON, { needs = { 1, 1 }, title = "Guide Steward", short = "Guide",
-        blurb = "RestedXP guide display and optional Zygor travel routing." })
+        blurb = "Guide display and travel routing with RestedXP, SPF and Zygor." })
     module = DaylightUI:RegisterModule(SCOPE, {
         plugin = ADDON, label = "Guide routing", defaults = { provider = "spf" },
         options = { pages = { { id = "main", label = "Guide routing", groups = {
@@ -439,6 +439,7 @@ local function registerOptions()
                     get = function() return ns.SearchRadius and ns.SearchRadius() or 3 end,
                     set = function(value) return ns.SetSearchRadius(value) end,
                     default = function() return 3 end },
+                ZygorForDaylight and ZygorForDaylight.Option and ZygorForDaylight.Option() or nil,
             } },
         } } } },
         OnEnable = function(self)

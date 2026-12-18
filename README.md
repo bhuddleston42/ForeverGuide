@@ -4,6 +4,12 @@ Follow a RestedXP step, find a mailbox or trainer along the way, then return to 
 
 ![Guide step and direction arrow beside the minimap](https://media.forgecdn.net/attachments/2316/5/guide-steward-context-png.png)
 
+## Embed Zygor in Daylight
+
+![Zygor docked above the Daylight quest list](https://raw.githubusercontent.com/bhuddleston42/ForeverGuide/main/assets/zygor-daylight.png)
+
+[**Zygor for Daylight**](https://github.com/bhuddleston42/ZygorForDaylight) is a separate addon that docks Zygor's interactive viewer in the Daylight quest tracker. It works on its own. With Daylight SPF and both addons installed, open **Guide Steward → Guide routing → Embedded guide** to switch the display without changing your travel arrow. Both controls share the Zygor for Daylight profile.
+
 ## Named settings profiles
 
 Open **Profiles** to save appearance, window positions and search distance. Each character starts with a separate profile. Choose a profile under **Current profile** to share future edits. **Copy from** replaces the active settings once. Use **Save as** first if you want a separate copy. Switching profiles takes effect in game.
@@ -12,7 +18,7 @@ Appearance, positions and search distance transfer. Guide progress, active route
 
 ## Choose your setup
 
-- **New installs** need [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) and [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Select your usual guide in RestedXP. No guides are bundled.
+- **Guide Steward** requires [Shortest Path Forever](https://www.curseforge.com/wow/addons/shortest-path-forever). Install [RestedXP Guides](https://www.curseforge.com/wow/addons/restedxp-guide) for RestedXP instructions and the standalone travel display. No guides are bundled.
 - **Ellesmere UI, ForeverForge and standard WoW** use the standalone display. Disable competing RestedXP skins. Classic supports custom themes. RestedXP v2 keeps its own renderer.
 - **Daylight** uses the [Daylight SPF](https://www.curseforge.com/wow/addons/daylight-spf) plugin when enabled.
 
