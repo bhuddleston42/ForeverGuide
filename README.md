@@ -53,6 +53,10 @@ Broker Steward brings your existing position over automatically. If a slot in an
 - **Daylight** — Pick the broker for a **Data Texts** slot in the Info Panel.
 - **Standalone bars** — Try [Broker Steward](https://github.com/bhuddleston42/BrokerWarden), Titan Panel or Bazooka.
 
+## UI support
+
+In **Daylight**, **Daylight SPF** lets your guide sit in the quest tracker. The standalone display follows **Ellesmere UI** fonts and accents or **ForeverForge** fonts and colors. It also works with the standard **Blizzard UI**. RestedXP Classic supports custom themes. RestedXP v2 keeps its own look.
+
 [Source code](https://github.com/bhuddleston42/ForeverGuide) · [Report an issue](https://github.com/bhuddleston42/ForeverGuide/issues)
 
 ## Publishing
