@@ -6,10 +6,22 @@ local old = "BaruisaSPFArrival"
 local previous = _G.GuideStewardOwner
 local importing = loaded and loaded(old)
 G.skip = previous ~= nil or (importing and not _G.GuideStewardHandoff)
-G.daylight = not not (DaylightUI and loaded and (loaded("DaylightSPF") or loaded("DaylightUI_ShortestPathForever")))
+local function hasDaylightSPF()
+    -- The old folder can contain just a SavedVariables importer.
+    local plugins = DaylightUI and DaylightUI.Plugins and DaylightUI.Plugins.list
+    if plugins then
+        local current, old = plugins.DaylightSPF, plugins.DaylightUI_ShortestPathForever
+        return (current and not current.off) or (old and not old.off)
+    end
+    return loaded and (loaded("DaylightSPF") or loaded("DaylightUI_ShortestPathForever"))
+end
+G.daylight = not not (DaylightUI and hasDaylightSPF())
+-- G.daylight means Daylight SPF owns navigation. With just Daylight we
+-- keep our standalone engine and dock directly in the Quests module.
 G.standalone = not G.daylight
-G.version = "0.8.0"
-G.host = G.daylight and "Daylight" or EllesmereUI and "EllesmereUI" or
+G.nativeDaylight = not G.skip and G.standalone and DaylightUI and type(DaylightUI.GetModule)=="function" or false
+G.version = "0.9.0"
+G.host = (G.daylight or G.nativeDaylight) and "Daylight" or EllesmereUI and "EllesmereUI" or
     ForeverForge and ForeverForge.Media and "ForeverForge" or "WoW"
 if not G.skip then _G.GuideStewardOwner = addon end
 

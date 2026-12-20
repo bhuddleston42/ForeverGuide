@@ -1,3 +1,10 @@
+## 0.9.0
+
+- RestedXP keeps control of its skip checkboxes. If the dock needs to repair a blank card while you click, it waits until you release the mouse.
+
+- RestedXP Classic and v2 now dock directly in Daylight’s Quest Tracker. Daylight SPF is optional. If you already use it, its travel display and v2 dock stay in place.
+- Switch guides with Zygor for Daylight. Docking Zygor pauses directions to hidden RestedXP steps. Manual SPF trips take priority until they end.
+
 ## 0.8.0
 
 - Choose the embedded guide from Guide routing when Zygor for Daylight and Daylight SPF are installed. Switching the viewer leaves your travel arrow alone.

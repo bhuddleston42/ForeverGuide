@@ -199,6 +199,11 @@ end
 
 function G.RefreshGuideView()
     if not G.views.guide and not G.daylight then return end
+    if G.nativeDaylight and G.SyncGuideDock() then
+        G.RenderGuide({})
+        G.UpdateBroker(G.snapshot, {}, {})
+        return
+    end
     local instructions = G.ReadGuide()
     local snapshot=G.snapshot
     local detour=G.ZygorDetourTitle and G.ZygorDetourTitle()

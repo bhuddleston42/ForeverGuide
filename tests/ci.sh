@@ -7,6 +7,8 @@ lua5.1 tests/recipe-search.lua .
 lua5.1 tests/card-layout.lua .
 
 lua5.1 tests/routing.lua .
+lua5.1 tests/dock-arrows.lua .
+lua5.1 tests/native-daylight.lua .
 
 lua5.1 tests/overseas-search.lua .
 lua5.1 tests/flight-master.lua .

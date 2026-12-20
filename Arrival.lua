@@ -1,5 +1,103 @@
 local adapter = select(2, ...)
-if adapter and (adapter.skip or adapter.standalone) then return end
+if adapter and (adapter.skip or (adapter.standalone and not adapter.nativeDaylight)) then return end
+
+local function number(n)
+    return not (issecretvalue and issecretvalue(n)) and type(n) == "number"
+        and n == n and math.abs(n) < math.huge
+end
+
+local function plain(value)
+    if issecretvalue and issecretvalue(value) then return nil end
+    return value
+end
+
+-- Each guide can be masked independently. Keep the latest alpha requested
+-- by the addon and restore its original mouse behavior on handoff.
+local function newMask()
+    local hiddenArrow, restoreAlpha, mouseClicks, mouseMotion, mouseEnabled
+    local painting = false
+    local arrowFrames = setmetatable({}, { __mode = "k" })
+    local function releaseMouse(arrow)
+        if arrow and mouseEnabled ~= nil then
+            if mouseClicks ~= nil and mouseMotion ~= nil then
+                arrow:SetMouseClickEnabled(mouseClicks)
+                arrow:SetMouseMotionEnabled(mouseMotion)
+            else
+                arrow:EnableMouse(mouseEnabled)
+            end
+        end
+        mouseClicks, mouseMotion, mouseEnabled = nil, nil, nil
+    end
+
+    local function releaseArrow()
+        if not hiddenArrow then return end
+        local arrow, alpha = hiddenArrow, restoreAlpha
+        hiddenArrow, restoreAlpha = nil, nil
+        if arrow and number(alpha) then
+            painting = true
+            arrow:SetAlpha(alpha)
+            painting = false
+        end
+        releaseMouse(arrow)
+    end
+
+    local function paintHidden()
+        if not hiddenArrow then return end
+        painting = true
+        hiddenArrow:SetAlpha(0)
+        painting = false
+    end
+
+    local function mask(arrow, native)
+        if type(arrow) ~= "table" or type(arrow.SetAlpha) ~= "function"
+            or type(arrow.GetAlpha) ~= "function" or type(hooksecurefunc) ~= "function" then
+            releaseArrow()
+            return
+        end
+        if hiddenArrow ~= arrow then
+            releaseArrow()
+            local alpha = arrow:GetAlpha()
+            if not number(alpha) then return end
+            if not arrowFrames[arrow] then
+                hooksecurefunc(arrow, "SetAlpha", function(self, requested)
+                    if painting or hiddenArrow ~= self then return end
+                    if number(requested) then restoreAlpha = requested end
+                    paintHidden()
+                end)
+                arrowFrames[arrow] = true
+            end
+            hiddenArrow, restoreAlpha = arrow, alpha
+        end
+        -- These frames now overlap. An invisible mover must pass the mouse
+        -- through to the visible travel icon's tooltip and secure click button.
+        if native and mouseEnabled == nil and arrow.IsMouseEnabled and arrow.EnableMouse
+            and not (arrow.IsProtected and arrow:IsProtected()) then
+            mouseEnabled = arrow:IsMouseEnabled()
+            if arrow.IsMouseClickEnabled and arrow.IsMouseMotionEnabled
+                and arrow.SetMouseClickEnabled and arrow.SetMouseMotionEnabled then
+                mouseClicks, mouseMotion = arrow:IsMouseClickEnabled(), arrow:IsMouseMotionEnabled()
+            end
+            if mouseEnabled or mouseClicks or mouseMotion then arrow:EnableMouse(false) end
+        elseif not native and mouseEnabled ~= nil then
+            releaseMouse(arrow)
+        end
+        local current = plain(arrow:GetAlpha())
+        if current and current ~= 0 then paintHidden() end
+    end
+
+    return {mask=mask, release=releaseArrow, active=function() return hiddenArrow ~= nil end}
+end
+
+local rxpMask, zygorMask = newMask(), newMask()
+-- The built-in Daylight display renders SPF itself. Share the reversible
+-- guide masks without installing the external plugin's navigation hooks.
+if adapter and adapter.nativeDaylight then
+    function adapter.NativeArrowMasks(rxp, zygor)
+        if rxp then rxpMask.mask(rxp,true) else rxpMask.release() end
+        if zygor then zygorMask.mask(zygor,true) else zygorMask.release() end
+    end
+    return
+end
 -- Arrival limits and single-arrow ownership through SPF's public route API.
 local ADDON, ns = ...
 ns = ns or {}
@@ -40,11 +138,6 @@ local function saveNavigation()
     -- cause the departing character to save a route owned by the other UI.
     spf.arrow, spf.restedxp = previousNavigation.arrow, previousNavigation.restedxp
     previousNavigation = nil
-end
-
-local function number(n)
-    return not (issecretvalue and issecretvalue(n)) and type(n) == "number"
-        and n == n and math.abs(n) < math.huge
 end
 
 local function copy(t)
@@ -192,45 +285,22 @@ end
 -- while its quest journey still leads. Keep that native arrow transparent until
 -- SPF yields. Use a separate alpha layer so the bridge retains ownership of its
 -- texture/text visibility. Do not change guide progress or either destination.
-local hiddenArrow, restoreAlpha, mouseClicks, mouseMotion, mouseEnabled
-local painting = false
-local arrowFrames = setmetatable({}, { __mode = "k" })
 local rxpTables = setmetatable({}, { __mode = "k" })
 local subscriptions = setmetatable({}, { __mode = "k" })
 
-local function plain(value)
-    if issecretvalue and issecretvalue(value) then return nil end
-    return value
+local suppressedAPI
+local function deferSPF(api)
+    if suppressedAPI == api then return end
+    local old = suppressedAPI
+    suppressedAPI = api
+    if old then old.SetArrowShown(ADDON, true) end
+    if api and not api.SetArrowShown(ADDON, false) then suppressedAPI = nil end
 end
 
-local function releaseMouse(arrow)
-    if arrow and mouseEnabled ~= nil then
-        if mouseClicks ~= nil and mouseMotion ~= nil then
-            arrow:SetMouseClickEnabled(mouseClicks)
-            arrow:SetMouseMotionEnabled(mouseMotion)
-        else
-            arrow:EnableMouse(mouseEnabled)
-        end
-    end
-    mouseClicks, mouseMotion, mouseEnabled = nil, nil, nil
-end
-
-local function releaseArrow()
-    local arrow, alpha = hiddenArrow, restoreAlpha
-    hiddenArrow, restoreAlpha = nil, nil
-    if arrow and number(alpha) then
-        painting = true
-        arrow:SetAlpha(alpha)
-        painting = false
-    end
-    releaseMouse(arrow)
-end
-
-local function paintHidden()
-    if not hiddenArrow then return end
-    painting = true
-    hiddenArrow:SetAlpha(0)
-    painting = false
+function ns.ReleaseGuideArrows()
+    deferSPF(nil)
+    zygorMask.release()
+    rxpMask.release()
 end
 
 -- The route owner and guide pause state do not tell us which arrow is on
@@ -284,7 +354,17 @@ local function nativeGuideActive()
         and ShortestPathForeverDB.restedxp == false
 end
 
+-- These SPF journeys follow a guide. All other owners, including manual
+-- destinations and Guide Steward searches, keep priority while visible.
+local function followsGuide(api)
+    if not (api and api.SetArrowShown and api.CurrentStop) then return false end
+    return api.CurrentStop("Guide Steward") or api.CurrentStop("RestedXP")
+        or api.CurrentStop("DaylightUI SPF Guide") or api.CurrentStop("Zygor")
+end
+
+local guideJourney
 local function readDetour(api)
+    guideJourney = followsGuide(api)
     local native = nativeGuideActive() and ShortestPathForeverDB.arrow ~= false
     local was = detour
     detour, scanDisplays = false, true
@@ -301,14 +381,14 @@ local function readDetour(api)
     if not detour then lastDisplay = nil end
     if scanDisplays then
         releaseBy = nil
-    elseif hiddenArrow and not releaseBy then
+    elseif rxpMask.active() and not releaseBy then
         releaseBy = GetTime() + HANDOFF
     end
 end
 
 local function spfLeads()
     if not ready or not UIParent then return false end
-    if not scanDisplays and (not hiddenArrow or not releaseBy or GetTime() >= releaseBy) then return false end
+    if not scanDisplays and (not rxpMask.active() or not releaseBy or GetTime() >= releaseBy) then return false end
     if visible(display) or visible(castPrompt) then
         lastDisplay = detour and GetTime() or nil
         return true
@@ -320,48 +400,36 @@ syncArrows = function()
     local rxp = RXP
     local arrow = type(rxp) == "table" and rxp.arrowFrame
     local native = arrow and nativeGuideActive()
-    if arrow and ready and UIParent and (native or scanDisplays or hiddenArrow) then findDisplays() end
+    local dock = ns.SyncGuideDock and ns.SyncGuideDock()
+    local z = ZGV or ZygorGuidesViewer
+    local za = z and z.Pointer and z.Pointer.ArrowFrame
+    local hasPoint = za and za.waypoint and za.IsVisible and za:IsVisible()
+    if (arrow or hasPoint) and ready and UIParent and (native or scanDisplays or rxpMask.active()) then findDisplays() end
     local moving = native and display and display.IsMouseEnabled and display:IsMouseEnabled() and visible(display)
     if moving then releaseBy = GetTime() + HANDOFF end
-    local leads = arrow and (moving or spfLeads() or (ns.ZygorRoutingLeads and ns.ZygorRoutingLeads()))
+    local api = ShortestPathForever and ShortestPathForever.API
+    local preferZygor = dock and hasPoint and not moving and not UnitIsDeadOrGhost("player")
+        and not visible(castPrompt) and guideJourney
+    if preferZygor then zygorMask.release() end
+    deferSPF(preferZygor and visible(za) and api or nil)
+    local travel = moving or (not suppressedAPI and spfLeads())
+    if not travel and zygorMask.active() and (dock or ns.RoutingProvider and ns.RoutingProvider() == "zygor") then
+        zygorMask.release()
+    end
+    local routed = ns.ZygorRoutingLeads and ns.ZygorRoutingLeads()
+    local leads = arrow and (travel or dock or routed)
     if ns.SyncArrowPosition then ns.SyncArrowPosition(display, castPrompt, native and arrow or nil) end
     if ns.SyncTransportArrow then ns.SyncTransportArrow(display, castPrompt) end
     if ns.SetNativeArrowStyle then ns.SetNativeArrowStyle(native and not leads or false) end
-    if type(arrow) ~= "table" or type(arrow.SetAlpha) ~= "function"
-        or type(arrow.GetAlpha) ~= "function" or type(hooksecurefunc) ~= "function"
-        or not leads then
-        releaseArrow()
-        return
+    if leads then rxpMask.mask(arrow, native) else rxpMask.release() end
+    -- Keep Zygor's waypoint and path intact. HideArrow would discard both.
+    if hasPoint and (travel or (not dock and not routed and ZygorForDaylight
+        and ns.RoutingProvider and ns.RoutingProvider() ~= "zygor"
+        and arrow and arrow.GetEffectiveAlpha and visible(arrow) and not UnitIsDeadOrGhost("player"))) then
+        zygorMask.mask(za, true)
+    else
+        zygorMask.release()
     end
-    if hiddenArrow ~= arrow then
-        releaseArrow()
-        local alpha = arrow:GetAlpha()
-        if not number(alpha) then return end
-        if not arrowFrames[arrow] then
-            hooksecurefunc(arrow, "SetAlpha", function(self, requested)
-                if painting or hiddenArrow ~= self then return end
-                if number(requested) then restoreAlpha = requested end
-                paintHidden()
-            end)
-            arrowFrames[arrow] = true
-        end
-        hiddenArrow, restoreAlpha = arrow, alpha
-    end
-    -- These frames now overlap. An alpha-zero RXP mover must pass the mouse
-    -- through to the visible travel icon's tooltip and secure click button.
-    if native and mouseEnabled == nil and arrow.IsMouseEnabled and arrow.EnableMouse
-        and not (arrow.IsProtected and arrow:IsProtected()) then
-        mouseEnabled = arrow:IsMouseEnabled()
-        if arrow.IsMouseClickEnabled and arrow.IsMouseMotionEnabled
-            and arrow.SetMouseClickEnabled and arrow.SetMouseMotionEnabled then
-            mouseClicks, mouseMotion = arrow:IsMouseClickEnabled(), arrow:IsMouseMotionEnabled()
-        end
-        if mouseEnabled or mouseClicks or mouseMotion then arrow:EnableMouse(false) end
-    elseif not native and mouseEnabled ~= nil then
-        releaseMouse(arrow)
-    end
-    local current = plain(arrow:GetAlpha())
-    if current and current ~= 0 then paintHidden() end
 end
 
 watchArrows = function(api)
@@ -470,7 +538,7 @@ frame:SetScript("OnEvent", function(_, event, name)
         BaruisaSPFArrivalDB = type(BaruisaSPFArrivalDB) == "table" and BaruisaSPFArrivalDB or {}
         enableNative(true)
     elseif event == "PLAYER_LOGIN" then start()
-    elseif event == "PLAYER_LOGOUT" then saveNavigation()
+    elseif event == "PLAYER_LOGOUT" then ready = false; ns.ReleaseGuideArrows(); saveNavigation()
     elseif ready and event == "ADDON_LOADED" and name == "RXPGuides" then enableNative(true); loadNavigation(); hook()
     elseif ready then hook(); syncArrows() end
 end)

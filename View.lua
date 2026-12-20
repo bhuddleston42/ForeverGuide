@@ -7,6 +7,9 @@ local NAV_TOP = -35
 local GUIDE_GAP = 7
 local GUIDE_LINE_LIMIT = 2
 function G.Accent()
+    if G.nativeDaylight and DaylightUI.Style and DaylightUI.Style.Accent then
+        return DaylightUI.Style.Accent()
+    end
     if G.palette and G.palette.accent then
         local a=G.palette.accent
         return a[1],a[2],a[3]
@@ -16,6 +19,9 @@ function G.Accent()
     return c and c.r or .05,c and c.g or .82,c and c.b or .62
 end
 function G.Font()
+    if G.nativeDaylight and DaylightUI.Style and DaylightUI.Style.FontFile then
+        return DaylightUI.Style.FontFile()
+    end
     if G.daylight and DaylightUI and type(DaylightUI.FONT)=="string" then return DaylightUI.FONT end
     if G.host=="ForeverForge" then
         local media=ForeverForge.Media

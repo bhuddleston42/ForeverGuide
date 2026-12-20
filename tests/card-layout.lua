@@ -38,6 +38,8 @@ function InCombatLockdown()return combat end
 BaruisaSPFArrivalDB={nativeGuideMigration={}}
 local clip=make(nil,856.66)
 local frame=make(clip,858.66);frame.height=305
+frame:SetScript("OnEnter",function()end)
+frame:SetScript("OnLeave",function()end)
 local content=make(frame,850.66)
 local wheel=make(clip,856.66)
 local wheelCalls=0
@@ -47,6 +49,7 @@ for i=1,3 do
     local card=make(content,nil);card.height=({38,163,87})[i]
     local row=make(card);local hover=make(row);local button=make(row);button.rxpHoverFrame=make(button)
     row.hoverFrame=hover;row.button=button
+    hover:SetScript("OnEnter",function()end)
     items[i]={frame=card,elementRows={row}}
 end
 local layouts=0
@@ -73,6 +76,9 @@ local function event(script,...)
 end
 nextFrame();check(layouts==0,"first-frame transient layout is left alone")
 nextFrame();check(layouts==1 and items[1].frame.top~=nil,"shown cards without rects get a native layout recovery")
+local skip=items[1].elementRows[1].button
+check(not next(skip.rxpHoverFrame.scripts) and not next(skip.scripts),"skip button and its noninteractive icon stay under RXP control")
+check(not wheel.scripts.OnEnter and not wheel.scripts.OnLeave,"wheel-only overlay remains transparent to pointer motion")
 check(container.scrollOffset==61 and frame.parent==clip and frame.height==305,"recovery preserves viewport, offset and root geometry")
 RXP.v2:UpdateGuideWindow();settle();check(layouts==1,"healthy refresh does not relayout")
 breakCards();items[2].frame.top=700
@@ -233,4 +239,11 @@ now=42
 for _,item in ipairs(items)do item.frame.scale=1;item.card=make(item.frame,nil);item.card.shown=false end
 RXP.v2:UpdateGuideWindow();settle()
 check(layouts==layoutBefore+4,"intentionally hidden card faces stay hidden")
+local pressed=true
+function IsMouseButtonDown()return pressed end
+for _,item in ipairs(items)do item.card=nil end
+breakCards();RXP.v2:UpdateActiveStepsFrame();settle()
+check(layouts==layoutBefore+4,"no repair between mouse down and the native skip click")
+pressed=false;events.scripts.OnEvent(nil,"GLOBAL_MOUSE_UP","LeftButton");settle()
+check(layouts==layoutBefore+5,"a genuinely blank viewport recovers after mouse release")
 print("Passed "..checks.." active-card layout and native-rect hover checks.")

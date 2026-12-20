@@ -1,6 +1,6 @@
 local _, G = ...
 if G.skip then return end
-local defaults={theme=true, themeStyle="guide", metres=false, compactGuide=not G.daylight, searchRadius=3}
+local defaults={theme=true, themeStyle="guide", metres=false, compactGuide=not (G.daylight or G.nativeDaylight), searchRadius=3}
 local rules={themeStyle={"guide","native"},searchRadius={1,50,true}}
 local anchors={"navigation","prompt","guide"}
 for _, key in ipairs(anchors) do
@@ -34,7 +34,7 @@ G.RegisterProfiles({
         G.ApplyProfilePositions()
         if G.daylight then G.RefreshDaylight()
         elseif db.enabled and G.views.navigation then
-            if old.theme~=v.theme or old.themeStyle~=v.themeStyle then
+            if not G.nativeDaylight and (old.theme~=v.theme or old.themeStyle~=v.themeStyle) then
                 if v.theme then G.ApplyTheme() else G.RestoreTheme() end
             end
             G.Read()

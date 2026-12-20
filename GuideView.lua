@@ -1,16 +1,17 @@
 local adapter = select(2, ...)
-if adapter and (adapter.skip or adapter.standalone) then return end
+if adapter and (adapter.skip or (adapter.standalone and not adapter.nativeDaylight)) then return end
 -- RXP owns the cards and their content. Keep the optional list's focus and
 -- recover a settled active-card layout whose children have lost their rects.
 local _, ns = ...
 local hooked, guide, progress, pending, queued
 
 local function managed()
+    if ns and ns.nativeDaylight then return ns.nativeCardsDocked end
     local migration = BaruisaSPFArrivalDB and BaruisaSPFArrivalDB.nativeGuideMigration
     return migration and not migration.undone
 end
 
-local cardQueued, cardLayingOut, cardResolving
+local cardQueued, cardLayingOut, cardResolving, afterClick
 local cardWatched = setmetatable({}, {__mode="k"})
 local cardPositionWatched = setmetatable({}, {__mode="k"})
 local cardLastAttempt = setmetatable({}, {__mode="k"})
@@ -88,10 +89,11 @@ end
 local function watchCardInput(frame)
     if not frame or cardWatched[frame] or not frame.HookScript then return end
     cardWatched[frame]=true
-    frame:HookScript("OnEnter",queueCards)
-    frame:HookScript("OnLeave",queueCards)
-    if frame.GetScript and type(frame:GetScript("OnMouseWheel"))=="function" then
-        frame:HookScript("OnMouseWheel",queueCards)
+    -- Adding a mouse script can turn a decorative region into a hit target.
+    -- Observe only input that RXP or the dock already handles.
+    if not frame.GetScript then return end
+    for _,event in ipairs({"OnEnter","OnLeave","OnMouseWheel"}) do
+        if frame:GetScript(event) then frame:HookScript(event,queueCards) end
     end
 end
 
@@ -148,10 +150,9 @@ local function checkCards()
         if child and child:IsShown() and child:GetParent()==content then
             watchCardInput(child)
             for _,row in ipairs(item.elementRows or {}) do
-                watchCardInput(row)
+                -- The skip icon appears directly above the checkbox on hover.
+                -- It must never take mouse focus from the button beneath it.
                 watchCardInput(row.hoverFrame)
-                watchCardInput(row.button)
-                watchCardInput(row.button and row.button.rxpHoverFrame)
             end
             local face=top and item.card or child
             if face:IsShown() then
@@ -163,6 +164,7 @@ local function checkCards()
     if resolved then return end
     if count==0 then return end
     if InCombatLockdown and InCombatLockdown() then return end
+    if IsMouseButtonDown and IsMouseButtonDown("LeftButton") then afterClick=true;return end
     local now=GetTime()
     local last=cardLastAttempt[container]
     if last and now-last<1 then return end
@@ -191,6 +193,8 @@ queueCards=function()
     -- temporary invalid rect during ClearAllPoints must not trigger a repair.
     C_Timer.After(0,function() C_Timer.After(0,checkCards) end)
 end
+
+if ns then ns.CheckDockedCards = queueCards end
 
 local function selectRow(rows, steps, index)
     local current, otherActive, upcoming, last
@@ -302,8 +306,11 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("GLOBAL_MOUSE_DOWN")
+events:RegisterEvent("GLOBAL_MOUSE_UP")
 events:SetScript("OnEvent", function(_, event, name)
-    if event == "GLOBAL_MOUSE_DOWN" then
+    if event == "GLOBAL_MOUSE_UP" then
+        if afterClick then afterClick=nil;queueCards() end
+    elseif event == "GLOBAL_MOUSE_DOWN" then
         -- A scrollbar drag is a deliberate scroll, even during the first layout.
         local w = pending and hooked and hooked.state and hooked.state.guideWindow
         if w and w.frame and w.frame:IsMouseOver() then cancel() end

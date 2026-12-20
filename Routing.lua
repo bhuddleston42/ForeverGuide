@@ -115,7 +115,29 @@ local function dead()
     return UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
 end
 
+-- Use the actual dock, including Automatic mode and folded guide panels.
+-- Older Zygor for Daylight versions expose only the selection and viewer.
+local function docked()
+    local bridge = ZygorForDaylight
+    if not ((ns.daylight or ns.nativeDaylight) and module and module.enabled and bridge and not quitting) then return false end
+    if bridge.IsDocked then return bridge.IsDocked() end
+    local z = zygor()
+    return not not (z and z.Frame and z.Frame.IsShown and z.Frame:IsShown()
+        and not z.loading and bridge.UsesZygor and bridge.UsesZygor())
+end
+
+local lastDock = false
+function ns.SyncGuideDock()
+    local active = docked()
+    if active ~= lastDock then
+        lastDock = active
+        schedule()
+    end
+    return active
+end
+
 local function guideTarget()
+    if docked() then return end
     local r = RXP
     if not (r and r.currentGuide and r.arrowFrame and not dead()) then return end
     if r.settings and r.settings.profile and r.settings.profile.showEnabled == false then return end
@@ -162,7 +184,9 @@ end
 function ns.RouteToCurrentStep()
     if InCombatLockdown() or dead() then return report("Route to the guide step when alive and out of combat.") end
     local destination, key = guideTarget()
-    if not destination then return report("The current RestedXP step has no active waypoint.") end
+    if not destination then
+        return report(docked() and "Zygor is guiding the current step." or "The current RestedXP step has no active waypoint.")
+    end
     if mode == "rxp" then
         local ok, problem = ns.SetRoutingProvider(module and module.db.travelProvider or "spf")
         if not ok then return report(problem) end
@@ -226,7 +250,7 @@ local function installHooks()
     if api and api.Subscribe and not hooked[api] then
         hooked[api] = {}
         api.Subscribe(function(changes)
-            if mode == "spf" and ns.daylight and not changing and changes and
+            if mode == "spf" and (ns.daylight or ns.nativeDaylight) and not changing and changes and
                 (changes.ended or changes.started or changes.changed) then schedule() end
             if mode ~= "zygor" or changing or quitting then return end
             local journey = api.Journey and api.Journey()
@@ -253,6 +277,29 @@ refresh = function()
     end
     if InCombatLockdown() then waitingCombat = true; return end
     waitingCombat = nil
+    local active = docked()
+    if ns.nativeDaylight and module and mode=="spf" then
+        local api = ns.api
+        if active then
+            borrow()
+            local trip = api and api.Journey and api.Journey()
+            if trip and trip.owner=="RestedXP" and api.Cancel then api.Cancel("RestedXP") end
+        elseif borrowed then
+            restore(false)
+            if api and api.ResumeRestedXP and not api.Journey() then api.ResumeRestedXP() end
+        end
+    end
+    if active then
+        -- Only retire our own RestedXP follower. A search or a user-created
+        -- trip must survive a change of guide, even while SPF is planning.
+        local api = ShortestPathForever and ShortestPathForever.API
+        if spfKey and api and api.Cancel then
+            spfKey = nil
+            api.Cancel("Guide Steward")
+        end
+        if owned and not detour then removeOwned(); targetKey = nil end
+        return
+    end
     if mode == "spf" then followDaylightStep(); return end
     if mode ~= "zygor" then return end
     local p = available()
@@ -333,9 +380,9 @@ function ns.SetRoutingProvider(value)
     end
     changing = nil
     local ui = DaylightUI and DaylightUI.API
-    if ns.daylight and ui and ui.IsOptionsShown and ui.IsOptionsShown() and ui.RefreshOptions then ui.RefreshOptions() end
+    if (ns.daylight or ns.nativeDaylight) and ui and ui.IsOptionsShown and ui.IsOptionsShown() and ui.RefreshOptions then ui.RefreshOptions() end
     if ns.RefreshProviderLabel then ns.RefreshProviderLabel() end
-    if ns.standalone and value == "spf" then
+    if ns.standalone and value == "spf" and not docked() then
         local api = ShortestPathForever and ShortestPathForever.API
         if api and api.ResumeRestedXP then api.ResumeRestedXP() end
     end
@@ -345,7 +392,7 @@ end
 
 local function loadSaved(self, generation, tries)
     if generation ~= startupGeneration or quitting or not self.enabled then return end
-    local wanted = self.db.provider
+    local wanted = self.db.provider or "spf"
     if wanted == mode then schedule(); return end
     if InCombatLockdown() then
         C_Timer.After(1, function() loadSaved(self, generation, tries) end)
@@ -421,18 +468,27 @@ function ns.ZygorSearchStatus()
     return true
 end
 
+local registered
 local function registerOptions()
-    if ns.standalone then return end
-    if module or not (DaylightUI and DaylightUI.RegisterPlugin and DaylightUI.RegisterModule) then return end
-    DaylightUI:RegisterPlugin(ADDON, { needs = { 1, 1 }, title = "Guide Steward", short = "Guide",
+    if ns.standalone and not ns.nativeDaylight then return end
+    if registered or not (DaylightUI and DaylightUI.RegisterPlugin and DaylightUI.RegisterModule) then return end
+    registered = true
+    local plugin = DaylightUI:RegisterPlugin(ADDON, { needs = { 1, 1 }, title = "Guide Steward", short = "Guide",
         blurb = "Guide display and travel routing with RestedXP, SPF and Zygor." })
-    module = DaylightUI:RegisterModule(SCOPE, {
+    if plugin and plugin.off then return end
+    local options = DaylightUI:RegisterModule(SCOPE, {
         plugin = ADDON, label = "Guide routing", defaults = { provider = "spf" },
         options = { pages = { { id = "main", label = "Guide routing", groups = {
             { label = "Travel", items = {
                 { type = "button", label = "Guide Steward", text = "Profiles", func = function() if ns.ShowProfiles then ns.ShowProfiles() end end },
                 { type = "dropdown", key = "provider", label = "Guide arrow",
                     values = { rxp = "RestedXP", spf = "SPF", zygor = "Zygor" },
+                    -- On the standalone engine both panels edit its per-character setting.
+                    get = ns.nativeDaylight and function() return mode end or nil,
+                    set = ns.nativeDaylight and function(value)
+                        local ok, problem = ns.SetRoutingProvider(value)
+                        if not ok then report(problem) end
+                    end or nil,
                     desc = "RestedXP points directly to the step. Shortest Path Forever (SPF) and Zygor plan travel as your guide advances." },
                 { type = "slider", label = "Search arrival distance (yards)", min = 1, max = 50, step = 1,
                     desc = "How close this character gets before /fd ends a search. Ordinary guide routes are unchanged.",
@@ -443,14 +499,21 @@ local function registerOptions()
             } },
         } } } },
         OnEnable = function(self)
+            if ns.nativeDaylight then ns.trackerDisabled = nil; return end
             pendingDisable = nil
             startupGeneration = startupGeneration + 1
             local generation = startupGeneration
             C_Timer.After(0, function() loadSaved(self, generation, 0) end)
         end,
         OnDisable = function(self)
+            if ns.nativeDaylight then
+                ns.trackerDisabled = true
+                if ns.SyncDaylightTracker then ns.SyncDaylightTracker(false) end
+                return
+            end
             startupGeneration = startupGeneration + 1
             local api = ShortestPathForever and ShortestPathForever.API
+            if ns.ReleaseGuideArrows then ns.ReleaseGuideArrows() end
             if spfKey and api and api.Cancel then api.Cancel("Guide Steward") end
             spfKey = nil
             if mode ~= "spf" then
@@ -466,6 +529,7 @@ local function registerOptions()
             if not ok then self.db.provider = mode; report(problem) end
         end,
     })
+    if not ns.nativeDaylight then module = options end
 end
 
 local events = CreateFrame("Frame")

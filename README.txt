@@ -1,23 +1,33 @@
-Guide Steward 0.5.1
-===================
+Guide Steward
+=============
 
-Guide Steward pairs RestedXP instructions with Shortest Path Forever (SPF)
-or optional Zygor travel. RestedXP owns quest and step progression.
+Keep Shortest Path Forever (SPF) enabled. Pick a guide in RestedXP and
+Guide Steward sends each new waypoint to SPF. Use /fd mailbox for a
+temporary stop. When you arrive, the arrow returns to your guide.
 
-With Daylight SPF and the separate Zygor for Daylight addon installed,
-choose Guide routing > Embedded guide to dock Zygor. The same setting is
-available in Zygor for Daylight. Your travel arrow stays independent.
+Daylight
+--------
+Enable Daylight's Quest Tracker to dock the live RestedXP Classic or v2
+guide above your quests. The guide moves and fades with the tracker.
+Daylight SPF is optional. If enabled, it supplies its own travel display
+and v2 dock. Guide Steward provides the Classic dock in either setup.
 
-Keep ShortestPathForever enabled. For the standalone travel display,
-enable RXPGuides too. The standalone display
-uses Ellesmere UI, ForeverForge or standard WoW styling. Disable other RXP
-replacement skins before using it. Classic RXP supports custom themes.
-RXP v2 keeps its own renderer and supplies text to the compact display.
+Open Guide routing to choose the arrow. With Zygor for Daylight installed,
+choose Embedded guide to switch viewers. Docking Zygor pauses routing
+to hidden RestedXP steps. A manual SPF trip takes priority until it ends.
+Closing the dock restores your selected RestedXP routing provider.
 
-With DaylightUI_ShortestPathForever active, Daylight owns the display.
-Install Guide Steward 0.5.0 or later with RestedXP Guides and Shortest Path Forever. Keep Daylight SPF enabled. Leave both guide addons enabled, log in on each character that used Daylight Guide Navigation, then log out normally to save. After each character has imported its settings, remove Daylight Guide Navigation. Keep Guide Steward for future updates.
-It runs the same navigation code and takes precedence if both are enabled.
-The two entry points retain separate settings and saved positions.
+Other interfaces
+----------------
+The standalone display supports Ellesmere UI, ForeverForge and the
+standard Blizzard UI. Disable competing RestedXP skins. Classic supports
+custom themes. RestedXP v2 keeps its own renderer.
+
+Moving from Daylight Guide Navigation
+-------------------------------------
+Leave Guide Steward and Daylight Guide Navigation enabled together.
+Keep your existing Daylight SPF plugin enabled during import. Log in
+and out on each affected character before removing the old guide addon.
 
 Commands (short aliases register only when available)
   /gv or /fguide       Open settings

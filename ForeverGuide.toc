@@ -1,12 +1,12 @@
 ## Interface: 16001
 ## Title: Guide Steward
-## Notes: RestedXP guides, service search and SPF or Zygor travel with Daylight, Ellesmere UI, ForeverForge or stock UI.
+## Notes: Follow a travel route to your next RestedXP step. Find a mailbox, trainer or repair vendor and resume your guide.
 ## Author: Baraius
-## Version: 0.8.0
+## Version: 0.9.0
 ## X-Guide-Steward-Import: 1
 ## X-Curse-Project-ID: 1836171
 ## Dependencies: ShortestPathForever
-## OptionalDeps: ZygorForDaylight, RXPGuides, BaruisaSPFArrival, DaylightSPF, DaylightUI_ShortestPathForever, DaylightRecipes, ZygorGuidesViewerForever, ForeverForge, ForeverForge_UI, BeautifulRestedXP, EUI_RestedXP_Skin, EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
+## OptionalDeps: DaylightUI, DaylightUI_Quests, ZygorForDaylight, RXPGuides, BaruisaSPFArrival, DaylightSPF, DaylightUI_ShortestPathForever, DaylightRecipes, ZygorGuidesViewerForever, ForeverForge, ForeverForge_UI, BeautifulRestedXP, EUI_RestedXP_Skin, EllesmereUI, EUI-RestedXP, BeautifulRestedXP_Skin
 ## SavedVariables: ForeverGuideDB, ForeverGuideProfilesDB
 ## SavedVariablesPerCharacter: ForeverGuideCharDB
 

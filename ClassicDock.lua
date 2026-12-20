@@ -1,8 +1,7 @@
 local adapter = select(2, ...)
-if adapter and (adapter.skip or adapter.standalone) then return end
--- Daylight's own guide dock supports RXP V2. When RXP started in classic
--- mode, place its existing header and current-step controls in the quest
--- list until the next normal login. Keep its quest engine and all cards live.
+if adapter and (adapter.skip or (adapter.standalone and not adapter.nativeDaylight)) then return end
+-- Both RXP renderers share one reservation in the quest list. When
+-- Daylight SPF supplies the V2 dock, we handle only the Classic renderer.
 local _, ns = ...
 local enabled, attached, queued, clip, parked
 local layouts, watched = {}, {}
@@ -161,10 +160,67 @@ local function paintGuide(d)
     return reflow
 end
 
+-- The two V2 widgets are normally independent. Keep the active cards
+-- under the header so visibility and Daylight's tracker fade reach both.
+local function restoreV2(d)
+    for frame, scripts in pairs(d.scripts) do
+        frame:SetScript("OnMouseDown", scripts[1])
+        frame:SetScript("OnMouseUp", scripts[2])
+    end
+    for _, saved in ipairs(d.frames) do
+        local f = saved.frame
+        f:SetParent(saved.parent)
+        f:SetScale(saved.scale)
+        f:SetWidth(saved.width)
+        f:SetClampedToScreen(saved.clamped)
+        f:SetFrameStrata(saved.strata)
+        restorePoints(f, saved.points)
+        f.savePosition = saved.save
+    end
+    restoreStyle(d.style)
+    ns.nativeCardsDocked = nil
+    if d.cards and d.cards.DoLayout then d.cards:DoLayout() end
+    if d.window.RefreshLayout then d.window:RefreshLayout() end
+end
+
+local function takeFrame(d, f, parent)
+    d.frames[#d.frames+1] = {frame=f, parent=f:GetParent(), scale=f:GetScale(),
+        width=f:GetWidth(), points=points(f), save=f.savePosition,
+        clamped=f:IsClampedToScreen(), strata=f:GetFrameStrata()}
+    f.savePosition = false
+    f:SetClampedToScreen(false)
+    f:SetParent(parent)
+    f:SetFrameStrata(parent:GetFrameStrata())
+    if not watched[f] then
+        watched[f] = true
+        f:HookScript("OnSizeChanged", queue)
+        f:HookScript("OnShow", queue)
+        f:HookScript("OnHide", queue)
+    end
+end
+
+local function pin(f, parent, side, x, y)
+    if f:GetScale() ~= 1 then f:SetScale(1) end
+    local function matches(i, edge, dx)
+        local point, relative, at, left, top = f:GetPoint(i)
+        return point == "TOP"..edge and relative == parent and at == side..edge
+            and math.abs(left-dx)<.05 and math.abs(top-y)<.05
+    end
+    if f:GetNumPoints()==2 and matches(1,"LEFT",x) and matches(2,"RIGHT",-x) then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", parent, side.."LEFT", x, y)
+    f:SetPoint("TOPRIGHT", parent, side.."RIGHT", -x, y)
+end
+
 local function detach()
     local d = attached
     if not d then return end
     attached = nil
+    if d.window then
+        restoreV2(d)
+        d.tracker.Queue(false)
+        return
+    end
     if d.heading then d.heading:Hide() end
     restoreStyle(d.style)
     for _, s in pairs(d.cardStyles) do restoreStyle(s) end
@@ -309,9 +365,67 @@ local function attach(root, layout, tracker, quests)
     return d
 end
 
+local v2Slot, otherGuide
+local function dockV2(rxp, t, layout)
+    local state = rxp.v2.state
+    local w = state and state.guideWindow
+    local f = w and w.frame
+    local player = state and state.player and rxp.player and state.player[rxp.player.name]
+    local cards = player and player.activeStepFrame
+    local body = cards and cards.frame
+    local d = attached
+    if d and (d.window ~= w or d.tracker ~= t or d.cards ~= cards or d.layout ~= layout) then
+        detach()
+        d = nil
+    end
+    if not (f and t.content:GetWidth()>1) then detach(); return end
+    if not d then
+        d = {window=w, root=f, tracker=t, layout=layout, height=0, cards=cards,
+            style={alpha={}, fonts={}}, frames={}, scripts={}}
+        wrap(layout)
+        attached = d
+        if not v2Slot then v2Slot = CreateFrame("Frame") end
+        v2Slot:SetParent(t.rowsClip)
+        v2Slot:ClearAllPoints()
+        v2Slot:SetAllPoints(t.content)
+        takeFrame(d, f, v2Slot)
+        if body then takeFrame(d, body, f) end
+        -- Leave guide selection, settings, step links and the list interactive.
+        for _,handle in pairs({f,w.header,w.guideNameFrame,w.sizer}) do
+            if not d.scripts[handle] then
+                d.scripts[handle] = {handle:GetScript("OnMouseDown"),handle:GetScript("OnMouseUp")}
+                handle:SetScript("OnMouseDown",nil)
+                handle:SetScript("OnMouseUp",nil)
+            end
+        end
+        fade(d.style.alpha,w.sizer)
+    end
+    -- RXP's header and live cards normally have separate parents. Keep
+    -- them together while hidden so the cards cannot float over Zygor.
+    v2Slot:SetShown(not otherGuide)
+    if otherGuide or not f:IsShown() then reserve(d,0); return end
+    pin(f,t.content,"TOP",3,-3)
+    if body then pin(body,f,"BOTTOM",2,-4) end
+    ns.nativeCardsDocked = true
+    local width = t.content:GetWidth()
+    local style = DaylightUI.Style
+    local look = t.Look and t.Look()
+    if w.guideName and style and style.FontFile and look and look.s then
+        dressFont(d.style, w.guideName, style.FontFile(), look.s.header)
+    end
+    if d.widthMeasured ~= width then
+        d.widthMeasured = width
+        if w.RefreshLayout then w:RefreshLayout() end
+        if body and cards.DoLayout then cards:DoLayout() end
+        if ns.CheckDockedCards then ns.CheckDockedCards() end
+    end
+    local extra = body and body:IsShown() and (body:GetHeight()+4) or 0
+    reserve(d,math.ceil(f:GetHeight()+extra+10))
+end
+
 function ns.RefreshClassicGuideDock()
     if InCombatLockdown() then return end
-    local rxp = RXP
+    local rxp = RXP or (ns.GetRXP and ns.GetRXP())
     local v2 = rxp and rxp.v2
     local check = v2 and (v2.IsEnabled or v2.IsGuideWindowEnabled)
     local root = rxp and rxp.RXPFrame
@@ -326,11 +440,18 @@ function ns.RefreshClassicGuideDock()
         watched[rxp] = true
         hooksecurefunc(rxp, "LoadGuide", queue)
     end
-    if not (enabled and check and not check(v2) and root and root.CurrentStepFrame and root.GuideName
-        and root.Footer and root.BottomFrame and t and t.built and t.holder and t.content and t.rowsClip
+    if not (enabled and rxp and t and t.built and t.holder and t.content and t.rowsClip
         and t.Queue and layout and layout.Build) then detach(); return end
+    local modern = check and check(v2)
+    if ns.nativeDaylight and modern then
+        dockV2(rxp,t,layout)
+        return
+    end
+    if attached and attached.window then detach() end
+    if otherGuide or modern or not ((check or ns.nativeDaylight) and root and root.CurrentStepFrame
+        and root.GuideName and root.Footer and root.BottomFrame) then detach(); return end
     watch(root, t)
-    if not (rxp.currentGuide and not rxp.currentGuide.hidewindow and root:IsShown() and t.holder:IsVisible()) then
+    if not (rxp.currentGuide and not rxp.currentGuide.hidewindow and root:IsShown() and (ns.nativeDaylight or t.holder:IsVisible())) then
         detach()
         return
     end
@@ -354,8 +475,31 @@ function ns.SetClassicGuideDock(value)
     ns.RefreshClassicGuideDock()
 end
 
+-- Called from the existing guide read loop. A module or a V2 card
+-- container can appear after login without an ADDON_LOADED notification.
+if ns.nativeDaylight then
+    function ns.SyncDaylightTracker(active)
+        local bridge = ZygorForDaylight
+        local mod = active and DaylightUI:GetModule("Quests")
+        local t = mod and mod.enabled and mod.ns and mod.ns.Tracker
+        local ready = t and t.built and t.holder and t.holder:IsShown() and t.content and t.rowsClip and t.Queue
+            and mod.ns.Layout and mod.ns.Layout.Build and true or false
+        if bridge and bridge.SetRestedXPDock then bridge.SetRestedXPDock(ready) end
+        otherGuide = bridge and bridge.IsDocked and bridge.IsDocked()
+        enabled = ready
+        if enabled or attached then ns.RefreshClassicGuideDock() end
+    end
+end
+
 local events = CreateFrame("Frame")
 for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED"}) do
     events:RegisterEvent(event)
 end
-events:SetScript("OnEvent", queue)
+events:RegisterEvent("PLAYER_LOGOUT")
+events:SetScript("OnEvent", function(_,event)
+    if event=="PLAYER_LOGOUT" then
+        -- The frames are being discarded. RXP has already saved its own
+        -- positions and may have removed profile defaults by this point.
+        enabled = false
+    else queue() end
+end)

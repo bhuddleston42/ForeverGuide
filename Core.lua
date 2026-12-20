@@ -58,6 +58,8 @@ end
 
 function G.Read()
     if not G.api then return end
+    local docked = G.nativeDaylight and G.SyncGuideDock()
+    if G.SyncDaylightTracker then G.SyncDaylightTracker(not G.trackerDisabled) end
     local journey,reason=G.api.Journey()
     local guidance,why=G.api.Guidance()
     G.snapshot=G.Model.Snapshot(journey,guidance,reason or why)
@@ -78,10 +80,22 @@ function G.Read()
     end
     local zygor = G.RoutingProvider() == "zygor"
     local following = G.ZygorRoutingLeads()
-    if following then
+    if docked and journey and (journey.owner=="RestedXP" or journey.owner=="Zygor") then
+        -- A hidden guide can still have a live SPF waypoint during handoff.
+        G.snapshot = {state="none"}
+    elseif following and not (G.nativeDaylight and journey) then
         G.snapshot = {state="none"}
     end
-    if G.RoutingProvider()=="rxp" and not journey then
+    if G.nativeDaylight then
+        local rxp = G.GetRXP()
+        local z = ZGV or ZygorGuidesViewer
+        local za = z and z.Pointer and z.Pointer.ArrowFrame
+        local travel = G.snapshot.state~="none" and not (route.state=="arrived" and route.owner=="RestedXP")
+        local hideRXP = docked or travel or following or G.RoutingProvider()=="spf"
+        local hideZ = travel or (not docked and not following and ZygorForDaylight
+            and rxp and rxp.arrowFrame and rxp.arrowFrame:IsVisible() and not hideRXP)
+        G.NativeArrowMasks(hideRXP and rxp and rxp.arrowFrame, hideZ and za and za.waypoint and za)
+    elseif G.RoutingProvider()=="rxp" and not journey then
         G.snapshot={state="none"}
         HideRXPArrow(false)
     else
@@ -101,14 +115,18 @@ function G.Start()
     local api=_G.ShortestPathForever and _G.ShortestPathForever.API
     if type(api)~="table" or type(api.Journey)~="function" or type(api.Guidance)~="function" then return end
     G.api=api
-    if not G.PrepareRXP() then return end
+    -- Daylight can be running Zygor on its own. Respect a closed RXP
+    -- window and never change its profile just to register the tracker.
+    if not G.nativeDaylight and not G.PrepareRXP() then return end
     G.RecoverGuideAnchor()
     if not G.ConfigureSPF() then return end
     if not G.views.navigation then G.CreateViews() end
-    if G.db.theme then
-        if not G.ApplyTheme() then return end
-    else
-        G.RestoreTheme()
+    if not G.nativeDaylight then
+        if G.db.theme then
+            if not G.ApplyTheme() then return end
+        else
+            G.RestoreTheme()
+        end
     end
     setup=true
     G.StartRouting()
@@ -117,17 +135,18 @@ function G.Start()
         subscribed=true
     end
     local journey,reason=api.Journey()
-    if not journey and reason~="loading" and (not G.db.provider or G.db.provider=="spf") and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
+    if not (G.nativeDaylight and G.SyncGuideDock()) and not journey and reason~="loading" and (not G.db.provider or G.db.provider=="spf") and type(api.ResumeRestedXP)=="function" then api.ResumeRestedXP() end
     G.Read()
 end
 
 local function Stop()
     setup=false
     G.StopRouting()
+    if G.SyncDaylightTracker then G.SyncDaylightTracker(false) end
+    if G.NativeArrowMasks then G.NativeArrowMasks() end
     G.moving=false
     HideRXPArrow(false)
-    G.RestoreTheme()
-    G.RestoreRXP()
+    if not G.nativeDaylight then G.RestoreTheme();G.RestoreRXP() end
     G.RestoreSPF()
     for _,frame in pairs(G.views) do frame:Hide() end
     G.UpdateBroker()
@@ -139,6 +158,7 @@ function G.RefreshProviderLabel()
     if options then options.TitleText:SetText("Guide Steward · "..providerNames[G.RoutingProvider()]) end
 end
 local function RefreshThemeOptions()
+    if not themeCheckbox then return end
     themeCheckbox:SetChecked(G.db.theme)
     for mode, choice in pairs(themeChoices) do
         choice:SetChecked((G.db.themeStyle or "guide")==mode)
@@ -156,33 +176,43 @@ local function Options()
         Button("Move displays",-40,function() G.Command("move"); options:Hide() end)
         Button("Use RestedXP arrow",-76,function() G.Command("resume") end)
         Button("Toggle yards / metres",-112,function() G.db.metres=not G.db.metres;G.Read() end)
-        themeCheckbox=CreateFrame("CheckButton","ForeverGuideThemeCheckbox",options,"UICheckButtonTemplate")
-        themeCheckbox:SetPoint("TOPLEFT",25,-148)
-        local label=themeCheckbox:CreateFontString(nil,"ARTWORK","GameFontNormal")
-        label:SetPoint("LEFT",themeCheckbox,"RIGHT",2,0)
-        label:SetText("Theme")
-        themeCheckbox:SetScript("OnClick",function(self)
-            G.db.theme=not not self:GetChecked()
-            if G.db.theme then G.ApplyTheme() else G.RestoreTheme() end
-            RefreshThemeOptions()
-        end)
-        themeChoices={}
-        local function ThemeChoice(mode, name, text, x)
-            local choice=CreateFrame("CheckButton",name,options,"UIRadioButtonTemplate")
-            choice:SetPoint("TOPLEFT",x,-182)
-            local caption=choice:CreateFontString(nil,"ARTWORK","GameFontNormal")
-            caption:SetPoint("LEFT",choice,"RIGHT",4,0)
-            caption:SetText(text)
-            choice:SetScript("OnClick",function()
-                G.db.themeStyle=mode
-                G.db.theme=true
-                G.ApplyTheme()
+        if G.nativeDaylight then
+            Button("Route to current RestedXP step",-148,function() G.RouteToCurrentStep() end)
+            Button("Guide routing",-184,function()
+                if DaylightUI.API and DaylightUI.API.OpenOptions then
+                    options:Hide()
+                    DaylightUI.API.OpenOptions("plugin:"..ADDON)
+                end
+            end)
+        else
+            themeCheckbox=CreateFrame("CheckButton","ForeverGuideThemeCheckbox",options,"UICheckButtonTemplate")
+            themeCheckbox:SetPoint("TOPLEFT",25,-148)
+            local label=themeCheckbox:CreateFontString(nil,"ARTWORK","GameFontNormal")
+            label:SetPoint("LEFT",themeCheckbox,"RIGHT",2,0)
+            label:SetText("Theme")
+            themeCheckbox:SetScript("OnClick",function(self)
+                G.db.theme=not not self:GetChecked()
+                if G.db.theme then G.ApplyTheme() else G.RestoreTheme() end
                 RefreshThemeOptions()
             end)
-            themeChoices[mode]=choice
+            themeChoices={}
+            local function ThemeChoice(mode, name, text, x)
+                local choice=CreateFrame("CheckButton",name,options,"UIRadioButtonTemplate")
+                choice:SetPoint("TOPLEFT",x,-182)
+                local caption=choice:CreateFontString(nil,"ARTWORK","GameFontNormal")
+                caption:SetPoint("LEFT",choice,"RIGHT",4,0)
+                caption:SetText(text)
+                choice:SetScript("OnClick",function()
+                    G.db.themeStyle=mode
+                    G.db.theme=true
+                    G.ApplyTheme()
+                    RefreshThemeOptions()
+                end)
+                themeChoices[mode]=choice
+            end
+            ThemeChoice("guide","ForeverGuideClassicThemeChoice","Guide Steward",42)
+            ThemeChoice("native","ForeverGuideNativeThemeChoice","WoW Forever Native",161)
         end
-        ThemeChoice("guide","ForeverGuideClassicThemeChoice","Guide Steward",42)
-        ThemeChoice("native","ForeverGuideNativeThemeChoice","WoW Forever Native",161)
         Button("Reset display positions",-220,function() G.ResetPositions() end)
         Button("Print navigation status",-256,function() G.Command("status") end)
         Button("Toggle compact guide instructions",-292,function() G.Command("compact") end)
@@ -222,7 +252,7 @@ local function Options()
         if G.ShowProfiles then
             options:SetHeight(556)
             Button("Profiles",-511,G.ShowProfiles)
-            if ZygorForDaylight and ZygorForDaylight.Option then
+            if not G.nativeDaylight and ZygorForDaylight and ZygorForDaylight.Option then
                 options:SetHeight(592)
                 Button("Embedded guide settings",-547,function()
                     options:Hide()
@@ -287,15 +317,16 @@ watcher:SetScript("OnEvent",function(_,event,name)
             if G.host=="ForeverForge" then G.char.preferences.themeStyle="guide" end
         end
         G.db=G.char.preferences
-        if G.db.provider~="zygor" then G.db.provider="spf" end
+        if G.db.provider~="zygor" and not (G.nativeDaylight and G.db.provider=="rxp") then G.db.provider="spf" end
         if G.db.enabled==nil then G.db.enabled=true end
         if G.db.theme==nil then G.db.theme=true end
-        if G.db.compactGuide==nil then G.db.compactGuide=true end
+        if G.db.compactGuide==nil then G.db.compactGuide=not G.nativeDaylight end
         G.RegisterBroker()
         -- Configure before SPF's deferred initialization builds any frames.
         if G.db.enabled and not G.Conflict() then G.ConfigureSPF() end
     elseif event=="PLAYER_LOGOUT" then
-        if setup then G.RestoreTheme(true);G.RestoreRXP() end
+        if G.NativeArrowMasks then G.NativeArrowMasks() end
+        if setup and not G.nativeDaylight then G.RestoreTheme(true);G.RestoreRXP() end
         G.RestoreSPF()
     elseif event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then
         G.Start()
