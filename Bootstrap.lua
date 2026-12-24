@@ -20,7 +20,7 @@ G.daylight = not not (DaylightUI and hasDaylightSPF())
 -- keep our standalone engine and dock directly in the Quests module.
 G.standalone = not G.daylight
 G.nativeDaylight = not G.skip and G.standalone and DaylightUI and type(DaylightUI.GetModule)=="function" or false
-G.version = "0.9.0"
+G.version = "0.9.1"
 G.host = (G.daylight or G.nativeDaylight) and "Daylight" or EllesmereUI and "EllesmereUI" or
     ForeverForge and ForeverForge.Media and "ForeverForge" or "WoW"
 if not G.skip then _G.GuideStewardOwner = addon end

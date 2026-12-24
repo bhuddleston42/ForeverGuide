@@ -1,3 +1,9 @@
+## 0.9.1
+
+### New
+
+- Open **What's New** in settings to read recent changes in game.
+
 ## 0.9.0
 
 - RestedXP keeps control of its skip checkboxes. If the dock needs to repair a blank card while you click, it waits until you release the mouse.

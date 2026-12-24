@@ -497,6 +497,9 @@ local function registerOptions()
                     default = function() return 3 end },
                 ZygorForDaylight and ZygorForDaylight.Option and ZygorForDaylight.Option() or nil,
             } },
+            { label = "Guide Steward", items = {
+                { type = "button", label = "Release notes", text = "What's New", func = function() if ns.ShowWhatsNew then ns.ShowWhatsNew() end end },
+            } },
         } } } },
         OnEnable = function(self)
             if ns.nativeDaylight then ns.trackerDisabled = nil; return end
